@@ -31,11 +31,13 @@ skill/planvault/
     ├── plan-draft.md
     ├── plan-triage.md
     ├── plan-update.md
-    └── plan-execute.md
+    ├── plan-execute.md
+    └── coordination.md
 ```
 
 `SKILL.md` is the entry point. The reference files define how an AI agent
-drafts, reviews, updates, and executes a structured technical plan.
+drafts, reviews, updates, and executes a structured technical plan;
+`coordination.md` keeps parallel agents coherent.
 
 ## Plan lifecycle
 
@@ -50,34 +52,33 @@ is written only on an explicit user request.
 
 From its first draft, each plan defines:
 
-- The user's subagent limit, safe parallel work per phase, and justified model
-  and effort proposals, including a sequential fallback.
-- A verification strategy selecting unit, integration, functional black-box,
-  and other relevant checks, with reasons for exclusions.
-- Exact documentation updates and their verification, plus the final ARCHIVE
-  or explicitly chosen DELETE action, artifact paths, evidence, and recovery.
+- Captured requirements: verified current state, confirmed decisions, and known
+  limits disclosed to the user before the analysis is marked complete.
+- Acceptance scenarios per requirement, including adversarial cases, and a
+  versioned contract for every requirement that crosses layers, processes, or
+  agents (each field with one emitter and its consumers).
+- Existing data affected by new rules and the rollout path that makes each
+  outcome live in every target environment.
+- The user's subagent limit, safe parallel work split by flow rather than by
+  layer, justified model and effort proposals, and a sequential fallback.
+- A verification strategy selecting unit, integration, black-box, E2E, and
+  other checks, with reasons for exclusions.
+- Exact documentation updates, plus the final ARCHIVE or explicitly chosen
+  DELETE action, artifact paths, evidence, and recovery.
 
 The archive name and location belong to the repository where the plan was
-created. An existing archive destination must be confirmed unless already
-approved. If no archive exists, the agent asks where to archive and keeps the
-destination unresolved. It never creates a new archive directory, including a
-per-plan subdirectory, without explicit authorization.
+created and must be confirmed; a new archive directory is never created without
+explicit authorization.
 
-The user limit counts simultaneously active subagents, including reviewers,
-and excludes the coordinator. Safe concurrency is assessed separately from
-runtime capacity, using dependencies, file ownership, shared contracts, and
-test resources. Effective concurrency is the minimum of the user limit,
-runtime capacity, and currently safe independent work. The coordinator owns
-plan updates, integration, and commits; workers return changes and evidence.
-Model and effort proposals are checked against actual availability before launch.
-
-Test categories are evaluated rather than required indiscriminately. Each
-selected check records its scenario, command or procedure, expected result,
-environment, and evidence limits. Excluded categories have a brief rationale.
-
-Documentation is identified during drafting by exact path, required change,
-checkpoint, and verification criterion. If no updates are needed, the plan
-states why; final verification checks the recorded documents for consistency.
+When work is delegated, every worker receives a brief with its requirements,
+contract rows, owned files, what to read and not to read, confirmed decisions,
+public fixtures, and checks to run, and returns a structured hand-back. The
+coordinator owns plan updates, integration, and commits, propagates contract
+changes to running workers, and checks every hand-back against the contract.
+Black-box tests are written in parallel with implementation from the scenarios,
+through public interfaces only, to find flaws rather than confirm the happy
+path. A fresh reviewer checks requirements, contracts, data, and rollout, not
+only the diff.
 
 ### Draft
 

@@ -60,13 +60,8 @@ tasks.md   ← active and historical REQ-ID checklist with completion status
 
 These are the **three core plan files**. Optional supporting artifacts such as `review-audit-template.md` may exist alongside them.
 
-When converting from a single file to the 3-core-file structure:
-- Move both lifecycle fields to `spec.md`.
-- `spec.md` becomes the only authoritative location for `ANALYSIS` and `RETRIAGE`.
-- Do not duplicate lifecycle fields in `plan.md` or `tasks.md`.
-- Add explicit relative Markdown links between `spec.md`, `plan.md`, and `tasks.md`.
-- Make `spec.md` the navigational entrypoint; `plan.md` and `tasks.md` must link back to it and to the complementary core file.
-- Do not add these links to a single-file plan.
+When converting, move the lifecycle fields and execution header to `spec.md`
+only and add the cross-links required by `SKILL.md` ("Plan structure").
 
 For a 3-core-file plan, `spec.md` must also maintain the living-document
 sections `Decision Log`, `Surprises & Discoveries`, and `Outcomes &
@@ -111,8 +106,11 @@ If there is no meaningful repetition, do not create the file.
 # review-audit-template
 
 ## Independent review
-Review the completed phase against the following checks:
+A fresh reviewer, as defined in `coordination.md`, checks the completed phase:
 - Every active REQ-ID in the phase was implemented with no silent omission.
+- Every scenario has a passing check and every contract field is emitted and
+  consumed as declared, including behavior the diff does not touch.
+- Affected existing data and rollout steps are handled, not only the code.
 - No redundant, duplicated, or unused code was introduced by the phase.
 - Targeted tests and required verification pass.
 - No confirmed regression in pre-existing observable behaviour was introduced.
@@ -132,37 +130,43 @@ required by the plan, the phase cannot be marked COMPLETE.
 
 ## Validate planning decisions
 
-Before declaring the structure ready, verify that the plan contains:
-- An agent strategy with the user concurrency limit or explicit zero-subagent
-  fallback, per-phase safe parallelism, dependency barriers, ownership, and
-  justified model/effort proposals (or a justified no-subagent decision).
-  Check that the safe concurrency ceiling is derived independently of runtime
-  capacity and is distinct from the chosen/effective worker count; a zero
-  runtime fallback alone is not evidence for a zero safe ceiling.
-- A verification strategy evaluating relevant test categories and recording
-  concrete checks, expected observations, environment needs, evidence limits,
-  and reasons for exclusions, including an overall-objective proof.
-- Exact documentation paths, changes, timing, and verification; or a justified
-  statement that no updates are required.
-- Closure and retention with ARCHIVE/DELETE, exact artifact/destination paths,
-  evidence preservation, affected references, authorization, PENDING status,
-  recovery, and instructions to close then finalize. Verify that retention is
-  a post-closure delivery condition, never a prerequisite exit criterion or
-  REQ-ID for closure, and that finalization uses only PENDING | DONE.
+Before declaring the structure ready, verify that the plan contains the
+decisions required by `plan-draft`:
+- Requirements capture: verified current state, confirmed decisions, known
+  limits disclosed to the user, no material open question.
+- Scenarios for every active REQ-ID, including adversarial cases where
+  relevant, and a versioned contract for every REQ-ID that crosses layers,
+  processes, or agents (`coordination.md`).
+- Data and rollout: affected existing data with a rule-derived selector, and
+  the steps that make each outcome live in every target environment.
+- Agent strategy: user limit or zero-subagent fallback, safe ceiling derived
+  independently of runtime capacity, flows with one owner each, integrator for
+  shared files, black-box and review roles, justified model/effort proposals.
+- Verification strategy: categories selected or excluded with reasons, the
+  E2E criterion applied, concrete checks with fixtures and evidence limits,
+  and an overall-objective proof.
+- Exact documentation paths, or a justified statement that none are required.
+- Closure and retention as defined in `plan-draft`, with a user-confirmed
+  archive destination in the plan's repository and retention kept outside the
+  exit criteria.
 
-Verify the archive belongs to the plan's repository and its existing directory
-is user-confirmed; a new directory needs explicit creation authorization. A
-repository convention alone does not replace destination confirmation.
+For an open plan, spot-check status markers against the repository: a `[ ]`
+already implemented or an `[x]` not present in code is reported, and the marker
+is corrected only with evidence. This is a status correction, not a
+requirement change. Plans drafted before a rule existed get the missing
+decisions for their open REQ-IDs only, through an authorized plan-update;
+closed plans are not touched.
 
 Do not invent missing user decisions during triage. Route semantic gaps to
 plan-update/draft and keep execution not ready until resolved. Runtime capacity
-and model availability may remain explicitly unverified until execution; this
-must have a safe recorded fallback and must not be represented as proven.
+and model availability may remain unverified until execution only with a safe
+recorded fallback.
 
-For a three-core-file plan, keep agent/verification strategy in `plan.md` and
-closure/retention in `spec.md`; keep the documentation table in one of those
-files and link to it. Preserve these decisions and repair relative paths when
-splitting a single-file plan. Do not duplicate authoritative sections.
+For a three-core-file plan, keep scenarios, contracts, data and rollout, agent
+and verification strategy in `plan.md`; requirements context, limits, and
+closure/retention in `spec.md`; the documentation table in one of them with a
+link. Repair relative paths when splitting. Do not duplicate authoritative
+sections.
 
 ## Finalise lifecycle state
 
@@ -178,12 +182,7 @@ After consolidation, structure, and review-pattern validation succeed:
   header fields. Repair missing or custom fields before setting
   `EXECUTION_READINESS: READY`.
 
-Execution is allowed only when both are true:
-
-```text
-ANALYSIS: COMPLETE
-RETRIAGE: NO
-```
+Execution gating follows `SKILL.md`.
 
 ## Output
 

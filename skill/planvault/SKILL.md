@@ -23,17 +23,17 @@ PlanVault manages plans; it does not require a plan for every task.
 
 ## Required planning decisions
 
-When writing a plan, define the agent strategy (user concurrency limit, safe
-parallel work, proposed models and effort), verification strategy, exact
-documentation updates, and final ARCHIVE or DELETE action with concrete paths.
-Use `references/plan-draft.md` for these decisions, `plan-triage.md` to validate
-them, `plan-update.md` when they change, and `plan-execute.md` to apply them.
-These decisions belong in the plan from the start; do not defer them to closure.
-Find the archive in the plan's repository and confirm its existing directory
-with the user unless already approved; never create a new archive directory
-without explicit authorization.
-They do not create permission to delegate or perform external actions beyond
-the user's authorization and the environment's rules.
+When writing a plan, capture requirements (verified current state, known limits
+disclosed to the user), acceptance scenarios with adversarial cases, contracts
+for work crossing layers or agents, affected data and rollout path, agent
+strategy, verification strategy, exact documentation updates, and the final
+ARCHIVE or DELETE action with concrete paths. These belong in the plan from the
+start. `references/plan-draft.md` defines them, `plan-triage.md` validates them,
+`plan-update.md` changes them, `plan-execute.md` applies them, and
+`coordination.md` defines how parallel agents stay coherent. They do not create
+permission to delegate or perform external actions beyond the user's
+authorization and the environment's rules. Never create a new archive
+directory without explicit authorization.
 
 ## Authorization before plan writes
 
@@ -176,7 +176,7 @@ These fields authorize execution of the plan's open work. They do not mean that 
 
 ## Global rules
 
-- Load only the reference needed for the current lifecycle step. Sequential transitions between references are allowed when the workflow explicitly requires them.
+- Load only the reference needed for the current lifecycle step, plus `coordination.md` when drafting, triaging, or executing a plan (its review and black-box rules apply to sequential plans too). Sequential transitions between references are allowed when the workflow explicitly requires them.
 - Preserve the plan as the source of truth; do not reconstruct requirements from conversation memory when the plan already exists.
 - Never silently remove, renumber, merge, or reinterpret existing REQ-IDs.
 - Do not reopen confirmed architectural decisions without new contradictory evidence or an explicit user request.

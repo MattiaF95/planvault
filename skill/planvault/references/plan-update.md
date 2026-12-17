@@ -11,37 +11,24 @@
 7. Preserve and update the standard agent execution header so that all six
    required fields describe the new plan.
 
-Changes to agent concurrency, model/effort proposals, verification coverage,
-documentation impacts, or retention must update their existing plan sections.
-Preserve unaffected decisions. Dependency/ownership changes that invalidate
-safe parallel batches require retriage; a lower runtime capacity within an
-already-recorded fallback does not. A new DELETE choice requires explicit user
-authorization. Keep ANALYSIS: IN_PROGRESS for unresolved material decisions.
+A change to a requirement, decision, limit, scenario, contract, data handling,
+rollout step, agent or verification strategy, documentation impact, or
+retention updates its existing plan section, preserving unaffected decisions.
+Bump the contract version when a contract changes and propagate the change to
+running workers as defined in `coordination.md` before execution continues.
+Report a newly discovered limit or gap to the user before recording it as
+accepted. Dependency/ownership changes that invalidate safe parallel batches
+require retriage; a lower runtime capacity within a recorded fallback does not.
+A new DELETE choice requires explicit user authorization. Keep
+`ANALYSIS: IN_PROGRESS` for unresolved material decisions.
 
-Applying a closed plan's already-authorized retention action and updating its
-existing finalization status is a narrow exception to the read-only rule below;
-it does not authorize reopening requirements or changing the retention policy.
-
-Before modifying a plan marked `PLAN_STATUS: COMPLETE`,
-`COMPLETION_ALLOWED: YES`, or explicitly closed/archived, require an explicit
-user request to update, reopen, or resume that plan. A plan supplied only as
-context stays read-only. If prior authorization in the current conversation
-clearly covers the same plan and change, proceed without asking again.
+Closed plans follow the authorization gate in `SKILL.md`; applying their
+already-authorized retention action is the only exception.
 
 ## Lifecycle fields
 
-Every plan must expose:
-
-```text
-ANALYSIS: IN_PROGRESS | COMPLETE
-RETRIAGE: REQUIRED | NO
-```
-
-For a single-file plan, both fields live at the top of the plan file.
-
-For a 3-core-file plan, both fields live only in `spec.md`, which is authoritative for lifecycle state.
-
-`plan-update` may set `RETRIAGE: REQUIRED` when an update invalidates the current structural decision. It must never set `RETRIAGE: NO`; only `plan-triage` may clear the retriage requirement after validating structure.
+Field meanings and locations are defined in `SKILL.md`. `plan-update` may set
+`RETRIAGE: REQUIRED`; only `plan-triage` sets `RETRIAGE: NO`.
 
 ## Conflict detection
 
@@ -107,50 +94,14 @@ If none of the structural conditions applies and the current state is already `R
 
 When `RETRIAGE: REQUIRED` is present, execution must not continue until `plan-triage` has run and set `RETRIAGE: NO`.
 
-## Lifecycle examples
-
-Small implementation-detail update:
-
-```text
-before:
-ANALYSIS: COMPLETE
-RETRIAGE: NO
-
-after:
-ANALYSIS: COMPLETE
-RETRIAGE: NO
-```
-
-Architectural update that also changes plan structure:
-
-```text
-before:
-ANALYSIS: COMPLETE
-RETRIAGE: NO
-
-after:
-ANALYSIS: IN_PROGRESS
-RETRIAGE: REQUIRED
-```
-
-Structure-only change with semantic decisions still valid:
-
-```text
-before:
-ANALYSIS: COMPLETE
-RETRIAGE: NO
-
-after:
-ANALYSIS: COMPLETE
-RETRIAGE: REQUIRED
-```
+Typical outcomes: an implementation-detail update keeps `COMPLETE`/`NO`; an
+architectural change that also alters structure sets `IN_PROGRESS`/`REQUIRED`;
+a structure-only change keeps `ANALYSIS: COMPLETE` and sets `RETRIAGE: REQUIRED`.
 
 ## What not to do
 
 - Do not silently resolve conflicts.
 - Do not add unrelated requirements.
 - Do not restructure unaffected sections.
-- Do not renumber REQ-IDs after additions or removals (renumbering is only permitted during plan-triage consolidation).
 - Do not force a re-triage for small updates that leave the current structure valid.
-- Do not set `RETRIAGE: NO`; structural clearance belongs exclusively to `plan-triage`.
 - Do not create new REQ-IDs or add descriptive checklist rows for necessary dependencies discovered during execution. Route to plan-triage only if scope genuinely expands.

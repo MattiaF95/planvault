@@ -3,9 +3,10 @@
 ## Responsibilities
 
 1. Draft only after the `planvault` authorization gate confirms an explicit request to create a plan.
-2. Within the authorized scope, persist decisions incrementally as they stabilise.
-3. Group requirements by verifiable outcome — never by file or internal implementation step.
-4. Never pre-empt triage: draft as a single file; triage decides later whether a structural split is needed.
+2. Capture requirements before writing REQ-IDs (see "Requirements capture").
+3. Within the authorized scope, persist decisions incrementally as they stabilise.
+4. Group requirements by verifiable outcome — never by file or internal implementation step.
+5. Never pre-empt triage: draft as a single file; triage decides later whether a structural split is needed.
 
 ## Plan file format
 
@@ -22,26 +23,20 @@ RETRIAGE: REQUIRED
 - `NEXT_ACTION: complete triage, then execute the first open REQ-ID`
 - `COMPLETION_ALLOWED: NO`
 
-Use these exact field names and values. Do not replace the header with a custom
-prose status.
-
 ## 1. Objective
-[What and why. Keep it to 3–5 sentences.]
+[What and why, for whom. Keep it to 3–5 sentences.]
 
 ## 2. Context and constraints
 - Authoritative evidence: [files, reports, prior fixes already analysed]
-- Confirmed decisions: [decisions that should not be reopened without new evidence]
+- Current state: [what already exists, verified in the repository]
+- Confirmed decisions: [decision, reason, who confirmed]
+- Known limits and accepted gaps: [what the plan will not achieve, residual
+  risks, costs or quotas; each disclosed to the user, with their answer]
 - Out of scope: [explicitly excluded from this plan]
+- Open questions: [unresolved items; ANALYSIS stays IN_PROGRESS while any is material]
 
-The plan must contain enough repository orientation for an agent without
-session memory to locate the relevant functionality. Keep one authoritative
-context location. In a 3-core-file plan, link to that location instead of
-duplicating the same context across core files.
-
-Distinguish repository orientation from execution strategy: explain where the
-relevant functionality lives, then explain the ordered changes needed to
-achieve the objective. Commands, expected observations, and acceptance proofs
-belong in the execution and validation sections.
+[Repository orientation: where the relevant functionality lives, enough for an
+agent without session memory. Keep one authoritative context location.]
 
 ## 3. Phase N — [name]
 
@@ -49,20 +44,33 @@ belong in the execution and validation sections.
 - [ ] REQ-N.M.1 [short outcome label]: [what must be true after this is done — one verifiable outcome, any number of files]
 - [ ] REQ-N.M.2 [short outcome label]: [what must be true after this is done]
 
+## Contracts and scenarios
+- REQ-N.M.n scenarios: [happy path; adversarial and edge cases that matter;
+  "n/a: reason" for categories that do not apply]
+- REQ-N.M.n contract (only when it crosses layers, processes, or agents):
+  [table defined in `coordination.md`, with version]
+
+## Data and rollout
+- Existing data affected: [selector derived from the new rule, expected count
+  or query, handling (migration, cleanup, none) and how coverage is verified]
+- Rollout path per environment: [what must be built, released, migrated,
+  re-indexed, triggered, or configured for the outcome to be live; who does it;
+  how it is verified there]
+
 ## Agent strategy
 - User limit: [maximum simultaneously active subagents, excluding the coordinator;
-  source of the user's preference, or explicit sequential fallback]
+  source, or explicit sequential fallback]
 - Runtime capacity: [verified capacity or unknown; recheck at execution]
-- Per phase or independent batch: [REQ-IDs, dependencies, safe concurrent count,
-  file ownership, shared contracts/services/test resources, integration order]
-- Role proposals: [scope, proposed available model identifier, effort, rationale,
-  and any capability still to verify; or no subagents needed with reason]
+- Per phase or batch: [flows and their REQ-IDs, owner per flow, dependencies,
+  safe concurrent count, shared files and their integrator, integration order]
+- Roles: [scope, proposed available model and effort, rationale, capability
+  still to verify; black-box and review roles; or no subagents with reason]
 
 ## Verification strategy
-- Per phase and for the overall objective: [unit, integration, functional
-  black-box, and other relevant checks selected or excluded with a brief reason]
-- For each selected check: [REQ-ID/outcome, scenario including relevant errors
-  and regressions, command/procedure, expected result, environment and evidence]
+- Per phase and overall objective: [unit, integration, black-box, E2E, and other
+  checks selected or excluded with a brief reason]
+- For each selected check: [REQ-ID, scenarios covered, command/procedure,
+  expected result, environment, fixtures, evidence]
 - Evidence limits: [real, mock, provider/runtime dependencies, unavailable checks]
 
 ## Documentation updates
@@ -76,54 +84,70 @@ Keep direct implementation documentation within its outcome's REQ-ID.
 ## Closure and retention
 - Final action: [ARCHIVE or DELETE; propose ARCHIVE unless the user chooses DELETE]
 - Artifacts: [exact plan/core/support files; never an unspecified parent folder]
-- Destination: [existing archive directory in the repository where the plan was
-  created, confirmed by the user, plus exact target artifact paths; not applicable
-  for DELETE]
+- Destination: [user-confirmed existing archive directory in the plan's
+  repository plus exact target paths; not applicable for DELETE]
 - Retained evidence: [durable location outside files to delete, or archive contents]
 - References to update: [exact affected indexes/links, or none with reason]
 - Authorization: [user instruction covering this final action; pending if unresolved]
-- Finalization status: PENDING [allowed values: PENDING | DONE; initially PENDING]
+- Finalization status: PENDING [allowed values: PENDING | DONE]
 - Recovery: [how to resume a failed move/delete without reopening completed work]
 
 ## Commit order
 1. [phase-level commit message for phase 1]
 2. [phase-level commit message for phase 2]
 
-Each phase must define one atomic commit outcome. The commit is created only
-after all REQ-IDs, verification, review, and evidence for that phase are
-complete.
+Each phase defines one atomic commit, created only after its REQ-IDs,
+verification, review, and evidence are complete.
 
 ## Exit criteria (required before closure)
 - [binary, measurable condition — not "it works"]
-- [observable proof that the overall objective was achieved]
+- [observable proof that the overall objective was achieved in the target
+  environment, or the accepted equivalent proof when it is not reachable]
 
 ## Final delivery conditions (checked after closure)
 - Recorded retention action verified; Finalization status: DONE.
 - [any required finalization commit or reference/evidence checks]
 
 ## Execution instructions
-- The plan is the operational prompt and source of truth during execution.
-- When an execution intent is received, execute the requested scope; if no
-  narrower scope is stated, execute all remaining active REQ-IDs.
-- Start with the first active incomplete REQ-ID in plan order after lifecycle
-  and structure validation succeed.
-- Do not stop after analysis, inventory, preflight, or validation when execution
-  prerequisites pass.
-- Do not skip an active REQ-ID or mark it complete without implementation,
-  required verification, review, and evidence.
-- If work is blocked, record the blocker, evidence, required resolution, and
-  resume action. The REQ-ID, phase, and plan remain incomplete.
-- The plan can be complete only when every active REQ-ID and every exit
-  criterion is complete and evidenced.
-- Every phase must define an observable result that advances the objective and
-  a verification that demonstrates that result. Final validation must also
-  demonstrate the overall objective, not merely completed REQ-IDs.
-- After full verification and documentation audit, close the plan, then apply
-  and verify the recorded retention action. Final delivery requires completed
-  finalization; a failure leaves a closed plan with pending recovery.
-- For risky commands, migrations, or operations that may fail partially,
-  document a safe retry or recovery action.
+- The plan is the operational prompt and source of truth during execution;
+  follow `plan-execute` and, when delegating, `coordination`.
+- Without a narrower scope, execute all remaining active REQ-IDs, starting with
+  the first open one after validation. Do not stop after preflight.
+- Do not mark a REQ-ID complete without implementation, its scenarios verified,
+  its contract fields located on both sides, review, and evidence.
+- A blocked item records blocker, evidence, required resolution, and resume action.
+- For risky or partially failing operations, follow the recovery noted here: [...]
 ```
+
+## Requirements capture
+
+Before writing REQ-IDs, resolve or record as open questions:
+
+- **Actors and triggers:** who or what starts the behavior, and every consumer
+  of its result (other services, clients, jobs, reports, documentation).
+- **Observable result:** what a user or caller sees when it works, and when it
+  fails; this becomes the REQ text and its scenarios.
+- **Current state:** what already exists, verified in code and data, not in
+  older plans or task lists.
+- **Inputs and edge data:** invalid, empty, duplicate, very large, concurrent,
+  legacy, and permission-restricted cases that are realistic for this feature.
+- **Existing data:** which persisted records the new rule changes; derive the
+  selector from the rule itself, never from an existing script's scope.
+- **Rollout:** every environment involved and what makes the change live there.
+- **Non-functional limits:** performance, cost, quotas, security, compatibility
+  with deployed clients or data.
+- **Limits and trade-offs:** anything the plan will not achieve. Tell the user
+  before setting `ANALYSIS: COMPLETE`, not at review.
+
+Mark requirements inferred by the agent as proposals until the user confirms
+them. Batch open questions into one focused message; do not ask what the
+repository can answer.
+
+A plan contains: objective, verified context, confirmed decisions with reasons,
+known limits, REQ-IDs, scenarios, contracts, data and rollout, agent and
+verification strategy, documentation, retention, and exit criteria. It does not
+contain narrative logs, pasted code, speculative alternatives presented as
+settled, or step-by-step instructions an agent can derive from the code.
 
 ## Planning decision rules
 
@@ -132,86 +156,83 @@ complete.
 Ask for the user's maximum simultaneous subagents when it is not already known.
 Continue independent planning while waiting. If no answer is available, record
 zero subagents as a conservative sequential fallback, not as a user preference.
-Zero is a valid decision even when a higher limit is authorized.
 
-Compute the safe concurrency ceiling independently of runtime capacity and the
-user limit; distinguish that ceiling from the chosen worker count and the
-effective launch count. A runtime capacity of zero does not imply that no
-independent work could be delegated in another environment.
-
-For each phase/batch, derive safe parallelism from independent outcomes and
-non-conflicting ownership. Different files alone do not prove independence:
-shared contracts, generated outputs, databases, services, fixtures, and test
-resources can conflict. Record dependency barriers and integration order.
+Derive the safe concurrency ceiling from independent flows and non-conflicting
+ownership, independently of runtime capacity and the user limit. Split work and
+assign owners following `coordination.md`. Different files alone do not prove
+independence: shared contracts, generated outputs, databases, services,
+fixtures, and test resources can conflict. Record dependency barriers and
+integration order.
 
 Effective concurrency is the minimum of the user limit, runtime capacity, and
-safe independent work available now. Count all active subagents against that
-limit, including reviewers. The coordinator owns plan writes, integration, and
-Git operations; workers own only their assigned scope. Sequential execution
-remains valid when delegation is unavailable or not authorized.
+safe independent work available now; reviewers and black-box agents count.
+Sequential execution remains valid when delegation is unavailable or not
+authorized.
 
-Propose a model and effort for each useful role with a task-specific reason.
-Use identifiers and effort levels supported by the current environment; if
-unverified, label them as proposals to verify before launch. Do not invent a
-fixed model catalogue or silently substitute an unavailable model. A simpler
-available configuration or sequential fallback must remain within user choices.
+Propose a model and effort for each role with a task-specific reason: the
+cheapest capable option for mechanical work, stronger options for design,
+ambiguous, or adversarial work, unless the user or repository instructions say
+otherwise. Use identifiers supported by the current environment; label
+unverified ones as proposals to check before launch. Do not invent a model
+catalogue or silently substitute an unavailable model.
 
-### Verification, documentation, and retention
+### Verification
 
-Evaluate test categories, rather than requiring every category for every plan.
-Unit tests suit isolated logic; integration tests suit contracts between parts;
-functional black-box checks exercise observable behavior through public
-interfaces without depending on implementation internals. Select proportionate
-checks and explain exclusions. A mock or static check must not stand in for an
-unverified runtime/provider result.
+Evaluate test categories rather than requiring every one:
 
-Inspect repository documentation and identify exact affected paths during
-initial drafting, including final cross-document consistency checks. Do not
-leave a generic "update docs later" task. New impacts discovered during execution
-must be recorded through plan-update within the authorized scope.
+- **Unit:** isolated logic.
+- **Integration:** contracts between parts, persistence, and providers.
+- **Black-box:** observable behavior through public interfaces, planned from
+  the scenarios and written in parallel with implementation as defined in
+  `coordination.md`. Plan it for every REQ-ID with a contract or user-visible
+  behavior; a trivial change may record "n/a: reason".
+- **E2E:** required when the outcome is observable only across a deployed
+  boundary (client to service to storage), when a build, release, migration, or
+  configuration step is part of the outcome, or when a contract cannot be
+  proven at a lower level. Not required for logic provable in isolation. When
+  the E2E environment is unavailable, record the equivalent proof accepted by
+  the user or the pending step.
 
-Inspect retention conventions and existing archive directories in the repository
-where the plan was created. Resolve paths against that repository, never the
-skill installation or an unrelated working directory. There is no universal
-archive folder name or location.
+Scenarios include adversarial cases, not only the happy path. A mock or static
+check must not stand in for an unverified runtime or provider result.
 
-Propose ARCHIVE by default and record concrete artifact paths from the start.
-Ask the user to confirm the discovered archive directory unless their earlier
-instruction already clearly approves that exact destination. If none exists,
-ask where to archive; do not invent a folder name or create directories on your
-own. Creating a new archive directory, including a per-plan subdirectory inside an
-existing archive, requires explicit user authorization.
-While awaiting the answer, continue independent planning and keep the destination
-unresolved. Do not mark ANALYSIS: COMPLETE until the destination is resolved.
+A sampled or comparative check names the sample, both sources, the identity
+keys, and the fields compared. Equal counts or totals prove only equal counts.
+A data cleanup or migration is verified by re-running the rule's selector and
+finding no remaining affected records.
 
-DELETE requires the user's explicit choice. Record authorization for finalization;
-an explicit execution request covering a disclosed ARCHIVE action authorizes the
-local move only when the destination has also been confirmed. It does not imply
-a DELETE choice, a new directory, or external actions. If the action or destination
-is unresolved, keep ANALYSIS: IN_PROGRESS.
+### Documentation and retention
 
-The closure procedure must first close the verified plan, then apply its recorded
-retention action and verify the result. Include this procedure in the plan's
-execution instructions. Final delivery requires completed finalization; the
-retention action must not be a REQ-ID or exit criterion required before closure.
-Keep it under separate final delivery conditions to avoid a circular gate.
-Use exactly PENDING and DONE for Finalization status, not COMPLETE.
-For DELETE, preserve closure and verification evidence outside the artifacts
-before removing them. For ARCHIVE, keep all core/support files together and
-preserve internal links; update external references as specified.
+Identify exact affected documentation paths during drafting, including final
+cross-document consistency checks. Do not leave a generic "update docs later"
+task. New impacts discovered during execution go through plan-update.
+
+Inspect retention conventions and existing archive directories in the
+repository where the plan was created, resolving paths against that repository,
+never the skill installation or the current working directory; there is no
+universal archive location.
+Propose ARCHIVE by default with concrete artifact paths. Ask the user to confirm
+the discovered archive directory unless an earlier instruction already approves
+that exact destination. If none exists, ask where to archive. Creating any new
+directory, including a per-plan subdirectory, requires explicit authorization.
+DELETE requires the user's explicit choice. An execution request covering a
+disclosed ARCHIVE authorizes the local move only when the destination is
+confirmed; it never implies DELETE, a new directory, or external actions. Keep
+`ANALYSIS: IN_PROGRESS` while the action or destination is unresolved.
+
+Retention is a post-closure delivery condition, never a REQ-ID or exit
+criterion, to avoid a circular gate; Finalization status uses only PENDING and
+DONE. For DELETE, preserve closure and verification evidence outside the
+artifacts first. For ARCHIVE, keep all core/support files together and preserve
+internal links.
 
 ## Lifecycle fields
 
-Every newly drafted plan starts with both lifecycle fields.
-
-- `ANALYSIS: IN_PROGRESS` while material decisions are still open, being investigated, or may change.
-- `ANALYSIS: COMPLETE` when the plan contains enough confirmed information to execute without reopening architectural reasoning.
-- `RETRIAGE: REQUIRED` for every new or materially changed draft until `plan-triage` validates the plan structure.
-- `RETRIAGE: NO` is owned by `plan-triage` and must not be set by `plan-draft`.
-
-For a single-file plan, both fields remain at the top of that file.
-
-If triage later converts the plan to the 3-core-file structure, both fields move to `spec.md` and become authoritative there.
+Field meanings are defined in `SKILL.md`. A new or materially changed draft
+starts with `RETRIAGE: REQUIRED`; plan-draft never sets `RETRIAGE: NO`.
+`ANALYSIS: COMPLETE` requires no material open question, every limit disclosed
+to the user, and resolved retention. User confirmation is one valid signal;
+authoritative evidence resolving every question is another.
 
 ## REQ-ID rules
 
@@ -277,26 +298,29 @@ more; triage may split the phase when independent density remains high.
   reale in SKILL.md.
 ```
 
+**❌ Splitting one flow by layer** — the field the client reads has no emitter:
+```
+- [ ] REQ-4.1.1 servizio: aggiungere il limite di frequenza
+- [ ] REQ-4.1.2 client: mostrare il tempo di attesa
+```
+
+**✅ One flow, one outcome, with its contract:**
+```
+- [ ] REQ-4.1 Rate limit visibile: il servizio rifiuta le richieste oltre il
+  limite indicando il tempo di attesa e il client lo mostra (contratto C1).
+```
+
 **Smell test:** se due REQ-ID adiacenti diventano sempre `[x]` insieme e nessuno dei due ha senso verificato da solo, sono lo stesso REQ-ID scritto su due righe.
-
-## ANALYSIS field
-
-- User confirmation may establish `COMPLETE`, but it is not the only valid signal: a plan may also become complete when all material questions are resolved from authoritative evidence and no unresolved decision remains.
-- `ANALYSIS: COMPLETE` freezes confirmed decisions, not the underlying files. Execution may still read current source code, tests, diffs, configuration, and implementation state as required.
 
 ## Checkpoint rule
 
 - Persist a decision once it is stable enough that losing it would create context drift.
 - Prefer writing confirmed or evidence-backed decisions; do not persist speculative branches as if they were settled.
-- During a long reasoning session, update the plan incrementally instead of waiting until the end and reconstructing it from memory.
-- Do not interrupt the user merely because a fixed number of exchanges has passed. Use the actual amount of stable, not-yet-persisted information as the trigger for a checkpoint.
-- Keep `RETRIAGE: REQUIRED` while drafting. Structural validation belongs to `plan-triage`.
+- During a long reasoning session, update the plan incrementally instead of reconstructing it from memory at the end.
+- Use the amount of stable, not-yet-persisted information as the checkpoint trigger, not a fixed number of exchanges.
 
 ## What not to do
 
-- Do not create one REQ-ID per file touched — group by verifiable outcome.
-- Do not use file names as section headings — use logical areas or capabilities.
 - Do not add implementation requirements not supported by the user's request, confirmed decisions, or necessary dependencies from authoritative evidence.
 - Do not start implementing code.
-- Do not run triage logic — that is `plan-triage`'s responsibility.
-- Do not set `RETRIAGE: NO` from draft.
+- Do not run triage logic or set `RETRIAGE: NO`.
