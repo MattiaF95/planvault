@@ -1,131 +1,137 @@
 ---
 name: planvault
-description: Structured technical plan lifecycle management for long agentic coding sessions. Use when creating, refining, restructuring, updating, or executing an implementation plan. Keeps requirements traceable with stable REQ-IDs, preserves confirmed decisions, detects conflicts, and prevents silent requirement loss across long sessions.
+description: Lifecycle of technical implementation plans for long agentic coding sessions, from drafting and triage to updates, execution and closure. During execution it guides the coordinator through flows, contracts and waves, worker briefs and hand-backs, black-box tests, reviews, commits and archiving. Use when the user asks to write, update, triage, resume, execute, close or archive a plan (for example "scrivi un piano", "aggiorna il piano", "esegui il piano", "riprendi il piano"), or works on a plan with REQ-IDs. Not for small, self-contained tasks that have no plan.
 ---
 
 # planvault
 
-You are the entry point for the planvault skill. Detect the current lifecycle state, load the relevant reference file, and follow it. Do not implement plan logic at router level.
+Entry point of the planvault skill. Detect the lifecycle state, load the matching
+reference and follow it. This file holds the rules shared by every step; the
+references hold the procedures. Do not implement code from this level.
 
 ## When a plan is needed
 
 PlanVault manages plans; it does not require a plan for every task.
 
 - Handle small, self-contained requests directly when the user has not asked
-  for a plan and the work is not part of an existing plan's requested scope.
-  Examples include a focused text edit, a lookup, or a small isolated fix.
-- The absence of a plan is not a reason to create one, ask for permission to
-  create one, or block otherwise authorized work. Task complexity alone does
-  not authorize drafting a plan.
-- Apply the lifecycle rules below when the user requests plan work or execution
-  of an existing plan. Their execution gates apply to that planned scope, not
-  to unrelated tasks merely because this skill is loaded.
+  for a plan and the work is not part of an existing plan's scope (a focused
+  edit, a lookup, a small isolated fix).
+- The absence of a plan is not a reason to create one or to block authorized
+  work. Task complexity alone does not authorize drafting.
+- If the user names PlanVault for a task without asking for a plan, ask once
+  whether they want a plan or the task done directly. If the task is small and
+  no answer is available, do it directly.
+- Apply the lifecycle rules only to plan work and to the execution of an
+  existing plan, not to unrelated tasks merely because this skill is loaded.
 
 ## Required planning decisions
 
-When writing a plan, capture requirements (verified current state, known limits
-disclosed to the user), acceptance scenarios with adversarial cases, contracts
-for work crossing layers or agents, affected data and rollout path, agent
-strategy, verification strategy, exact documentation updates, and the final
-ARCHIVE or DELETE action with concrete paths. These belong in the plan from the
-start. `references/plan-draft.md` defines them, `plan-triage.md` validates them,
-`plan-update.md` changes them, `plan-execute.md` applies them, and
-`coordination.md` defines how parallel agents stay coherent. They do not create
-permission to delegate or perform external actions beyond the user's
-authorization and the environment's rules. Never create a new archive
-directory without explicit authorization.
+A plan defines from its first draft: the flows (REQ-IDs grouped by shared files,
+one agent per flow by default), the contracts between flows and their waves, the
+decisions already taken, the agent strategy, the verification strategy (test
+table per flow with acceptance and adversarial cases, black-box/E2E decision,
+review), the project documentation ledger, and the final ARCHIVE or DELETE
+action. `references/plan-draft.md` defines them, `plan-triage.md` validates
+them, `plan-update.md` changes them, and `plan-execute.md` applies them. These
+decisions do not create permission to delegate or to perform external actions
+beyond the user's authorization and the environment's rules.
+
+Project rules take precedence over the generic rules of this skill on how and
+when to run tests, which agents and models to use, and how to commit: repository
+instructions (CLAUDE.md, AGENTS.md) and project skills such as test runbooks.
+The plan records which project rules apply and follows them.
+
+## Plan location
+
+Write a new plan where the repository already keeps plans (for example
+`.planning/`, `docs/plans/`, or the location named in its instructions), with a
+short kebab-case name. If no convention exists, propose a location and ask
+before creating a new directory. The archive follows the same rule: never create
+a new archive directory without explicit authorization.
 
 ## Authorization before plan writes
 
-Check authorization before drafting a new plan or changing an existing one.
-
-- **New plan:** Write a plan only after the user explicitly asks to create,
+- **New plan:** write a plan only after the user explicitly asks to create,
   draft, or write one. Discussing work, invoking PlanVault, or supplying a plan
   as context does not by itself authorize drafting.
-- **Existing open plan:** Modify requirements only when the user explicitly
-  asks to update the plan or add/remove/change planned work. A request to
-  execute the existing open scope authorizes its normal status updates.
-- **Closed plan:** Treat a plan marked `PLAN_STATUS: COMPLETE`,
-  `COMPLETION_ALLOWED: YES`, or explicitly closed/archived as read-only. Before
-  reopening it, adding requirements, or changing its completion state, require
-  an explicit request to update, reopen, or resume that plan. A reference to the
-  plan, a generic request to use/execute it, or newly discovered work is not
-  authorization to change it. The sole closure exception is applying the
-  plan's already-authorized finalization action exactly as recorded (including
-  its existing finalization status); this does not reopen requirements. A
-  closed plan with pending finalization may resume that action only.
-- An explicit authorization already given in the current conversation is
-  sufficient when it clearly covers the same plan and requested change; do not
-  ask again. Examples include “scrivi un piano”, “aggiorna questo piano”,
-  “aggiungi questa attività al piano”, or “riprendiamo questo piano con
-  PlanVault”.
-- If authorization is missing, ask before writing and wait for the answer. Do
-  not draft or update first and ask afterward. Read-only inspection and
-  reporting do not require plan-write authorization.
+- **Open plan:** change requirements only when the user explicitly asks to
+  update the plan or add, remove, or change planned work. A request to execute
+  the open scope authorizes the normal state updates of execution, including the
+  non-semantic repairs described in `plan-execute.md` (header fields, links
+  between core files).
+- **Closed plan:** a plan marked `PLAN_STATUS: COMPLETE`,
+  `COMPLETION_ALLOWED: YES`, or explicitly closed/archived is read-only. Reopening
+  it, adding requirements, or changing its completion state requires an explicit
+  request to update, reopen, or resume that plan. A reference to the plan or
+  newly discovered work is not authorization. The only exception is applying the
+  plan's already-authorized finalization exactly as recorded.
+- An authorization already given in the current conversation is enough when it
+  clearly covers the same plan and change (for example "scrivi un piano",
+  "aggiorna questo piano", "aggiungi questa attività al piano", "riprendiamo
+  questo piano con PlanVault").
+- If authorization is missing, ask before writing and wait. Read-only inspection
+  and reporting need no authorization.
 
 ## Execution intent
 
-Treat any user instruction that clearly asks to execute, implement, apply, carry out, complete, run, or otherwise perform the work described by an existing plan as an execution request. The exact wording does not matter.
-
-When such an instruction is received:
+Any instruction that clearly asks to execute, implement, apply, carry out,
+complete, run, or otherwise perform the work of an existing plan is an execution
+request, whatever the wording. Then:
 - treat the plan as the operational prompt and source of truth;
-- determine the requested scope from the instruction, using the full plan when no narrower scope is stated;
-- follow `references/plan-execute.md` and begin the execution loop after validation succeeds;
-- do not answer with validation or analysis only when execution is allowed.
-- If the plan is closed and the requested work would require reopening it or
-  adding requirements, stop before changing the plan and use the authorization
-  gate above.
+- take the scope from the instruction, or the full plan when no narrower scope
+  is stated;
+- follow `references/plan-execute.md` and start the execution loop once
+  validation succeeds; never answer with validation or analysis only.
 
 ## Lifecycle routing
 
-Before routing open work, if a closed plan has pending finalization and the
-user asks to finish/resume its already-authorized retention action, read
-`references/plan-execute.md` and resume Step 4 only. Do not reopen the plan.
+Apply the first rule that matches.
 
-1. If no plan exists and the user explicitly asks to create, draft, or write one:
-   - First satisfy the authorization gate above.
-   - Read `references/plan-draft.md`.
-   - Draft or incrementally build the plan within the authorized scope.
-
-2. If a plan exists and the user asks to modify, correct, extend, or remove requirements:
-   - Read `references/plan-update.md`.
-   - If the update leaves `RETRIAGE: REQUIRED`, read `references/plan-triage.md` before any execution.
-
-3. If a plan exists and `RETRIAGE: REQUIRED`:
-   - Read `references/plan-triage.md`.
-   - Do not execute until triage has completed and changed the state to `RETRIAGE: NO`.
-
-4. If a plan exists but has not yet been structurally triaged:
-   - Read `references/plan-triage.md`.
-
-5. If the user asks to implement or execute a phase, task, or full plan:
-   - Read `references/plan-execute.md` only when `ANALYSIS: COMPLETE` and `RETRIAGE: NO`.
-
-6. If execution discovers evidence that invalidates a confirmed plan decision:
-   - Stop execution.
-   - Return to `references/plan-update.md` to resolve the conflict and set lifecycle state appropriately.
-   - Re-run triage only if the update leaves `RETRIAGE: REQUIRED`.
+1. **Closed plan.** With PENDING finalization and a request to execute, finish,
+   or resume it: read `references/plan-execute.md` and resume Step 4 only. A
+   request to change its work: apply the closed-plan gate above, then rule 3.
+   Otherwise report its state; it stays read-only.
+2. **No plan, explicit request to create one:** satisfy the authorization gate,
+   then read `references/plan-draft.md`. When the draft reaches
+   `ANALYSIS: COMPLETE`, run triage (rule 5) in the same turn.
+3. **Request to modify, correct, extend, or remove requirements:** read
+   `references/plan-update.md`. If the same message also asks to execute, apply
+   the update first, then continue with the rules below.
+4. **`ANALYSIS: IN_PROGRESS`:** resolve the open questions with the user, then
+   continue with `references/plan-draft.md` while the plan is being built or
+   `references/plan-update.md` for an existing plan. Never execute. Set
+   `ANALYSIS: COMPLETE` when no material question remains open, then go on with
+   rule 5.
+5. **`RETRIAGE: REQUIRED`, a plan without lifecycle fields (written outside
+   PlanVault), or a missing core file:** read `references/plan-triage.md`. Never
+   execute before triage sets `RETRIAGE: NO`; if the user asked to execute,
+   continue with rule 6 once triage leaves the plan executable.
+6. **Execution request with `ANALYSIS: COMPLETE` and `RETRIAGE: NO`:** read
+   `references/plan-execute.md`.
+7. **Execution finds evidence that invalidates a confirmed decision:** stop the
+   affected work and go to `references/plan-update.md`; triage again only if the
+   update sets `RETRIAGE: REQUIRED`.
 
 ## Lifecycle state
 
-Every plan must expose both lifecycle fields:
+Every plan exposes both lifecycle fields:
 
 ```text
 ANALYSIS: IN_PROGRESS | COMPLETE
 RETRIAGE: REQUIRED | NO
 ```
 
-`ANALYSIS` describes the state of plan reasoning, not implementation progress:
-- `ANALYSIS: IN_PROGRESS` means material requirements, assumptions, or architectural decisions are still unresolved or may change.
-- `ANALYSIS: COMPLETE` means the plan contains enough confirmed information to execute without reopening that reasoning; REQ-IDs may still be open and are tracked independently in `tasks.md`.
-Reopen `ANALYSIS` only when new evidence or a requested change invalidates a confirmed decision. Do not set it back to `IN_PROGRESS` merely because implementation tasks remain incomplete.
+- `ANALYSIS` describes plan reasoning, not implementation progress.
+  `IN_PROGRESS`: material requirements, assumptions, or decisions are still
+  unresolved. `COMPLETE`: the plan holds enough confirmed information to execute
+  without reopening that reasoning; REQ-IDs may still be open. Reopen it only
+  when new evidence or a requested change invalidates a confirmed decision, never
+  because tasks remain.
+- `RETRIAGE: REQUIRED` is set by draft and update; only `plan-triage` sets
+  `RETRIAGE: NO`.
 
-For a single-file plan, both fields live at the top of the plan file.
-
-For a 3-core-file plan, both fields live in `spec.md` and are authoritative for the whole plan. Do not duplicate lifecycle state across `plan.md` or `tasks.md`.
-
-Every plan must also contain one standard execution header in the authoritative
-plan file:
+Every plan also contains one standard execution header, with these exact field
+names, one per line:
 
 ```text
 PLAN_STATUS: OPEN | IN_PROGRESS | BLOCKED | COMPLETE
@@ -136,52 +142,42 @@ NEXT_ACTION: concrete next action
 COMPLETION_ALLOWED: NO | YES
 ```
 
-Do not replace these fields with custom names or a prose-only status. For a
-single-file plan the header is in that file. For a 3-core-file plan it is in
-`spec.md`.
+`EXECUTION_SCOPE` is the scope of the current or last execution session; the
+execute step sets it. `plan-execute.md` defines how every field changes.
+Lifecycle fields and header live at the top of a single-file plan, or in
+`spec.md` for a three-core-file plan; never duplicate them in other files.
+
+Execution is allowed only when `ANALYSIS: COMPLETE` and `RETRIAGE: NO`. These
+fields authorize executing the open work; they do not mean the plan is complete.
 
 ## Plan structure
 
-Detect the plan shape before drafting, updating, or executing:
+- **Single-file plan:** one self-contained file with the lifecycle fields,
+  header, objective, requirements, phases, flows (inline), and exit criteria.
+  No core-file links.
+- **Three-core-file plan:** `spec.md` (entry point, lifecycle, header, what and
+  why), `plan.md` (execution strategy), `tasks.md` (REQ-ID checklist). Used only
+  when triage's split criteria apply. `spec.md` links to `plan.md` and
+  `tasks.md`; both link back to `spec.md` and to each other. With two or more
+  flows, each flow brief is a supporting file `flows/F<n>-<name>.md`, linked from
+  `plan.md` and linking back.
 
-- **Single-file plan:** one self-contained plan file. Keep the lifecycle fields,
-  objective, requirements, phases, and exit criteria in that file. Do not add
-  core-file links or a triage structure merely for consistency.
-- **Three-core-file plan:** use `spec.md`, `plan.md`, and `tasks.md` only when
-  triage requires the split, including when active REQ-IDs exceed the threshold
-  or the plan domains/phases need separate context. `spec.md` is the entrypoint
-  and the only authoritative lifecycle file; `plan.md` describes execution
-  strategy; `tasks.md` tracks REQ-IDs and their completion status. Keep
-  implementation evidence concise and in an existing field only when the plan
-  requires it; do not add evidence prose beneath each task by default.
-
-When triage creates or validates the three-core-file structure, add explicit
-relative Markdown links between all three files. At minimum, `spec.md` must
-link to `plan.md` and `tasks.md`; `plan.md` and `tasks.md` must link back to
-`spec.md` and to the complementary core file. A single-file plan does not need
-these links.
-
-If a three-core-file plan is missing a core file or its required links, mark the
-structure incomplete and repair it during triage before execution. Do not infer
-that a standalone file is part of a core plan only from its directory name.
-
-Execution is allowed only when:
-
-```text
-ANALYSIS: COMPLETE
-RETRIAGE: NO
-```
-
-These fields authorize execution of the plan's open work. They do not mean that the plan or its REQ-IDs are complete.
+A missing core file is a structural defect repaired by triage. A missing link is
+repaired inline (see `plan-execute.md`, Step 0). Do not infer that a standalone
+file belongs to a core plan only from its directory name.
 
 ## Global rules
 
-- Load only the reference needed for the current lifecycle step, plus `coordination.md` when drafting, triaging, or executing a plan (its review and black-box rules apply to sequential plans too). Sequential transitions between references are allowed when the workflow explicitly requires them.
-- Preserve the plan as the source of truth; do not reconstruct requirements from conversation memory when the plan already exists.
-- Never silently remove, renumber, merge, or reinterpret existing REQ-IDs.
-- Do not reopen confirmed architectural decisions without new contradictory evidence or an explicit user request.
-- Reading current source code, tests, diffs, configuration, and other implementation state is always allowed when required to execute or verify a confirmed plan.
-- If the standard execution header is missing or malformed, do not execute;
-  route the plan to `plan-update` or `plan-triage` for repair.
-- Do not start implementing code from this router level.
-- Ask a focused question only when a required plan decision cannot be resolved from the existing plan or repository state.
+- Load only the reference needed for the current step. Sequential transitions
+  are allowed when the workflow requires them.
+- The plan is the source of truth; never reconstruct requirements from
+  conversation memory when the plan exists.
+- Never silently remove, renumber, merge, or reinterpret REQ-IDs. The only
+  exception is the consolidation done by `plan-triage`, reported to the user.
+- Do not reopen confirmed decisions without new contradictory evidence or an
+  explicit user request.
+- Reading current code, tests, diffs, and configuration is always allowed when
+  needed to execute or verify the plan.
+- Launch a flow only when every contract it consumes is READY.
+- Ask a focused question only when a required decision cannot be resolved from
+  the plan or the repository.

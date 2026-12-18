@@ -3,252 +3,309 @@
 ## Responsibilities
 
 1. Validate lifecycle state and plan structure before execution.
-2. Execute the requested phase, task, or full plan from its REQ-IDs.
-3. Preserve requirement text and update each existing completion marker in place.
-4. Apply shared or phase-specific review checks when required.
-5. Stop and return to plan-update if current evidence invalidates a confirmed plan decision.
+2. Execute the requested scope from its REQ-IDs, flow by flow and wave by wave when the plan defines flows.
+3. Coordinate workers when work is delegated: briefs, hand-back checks, contract changes, reviews.
+4. Update completion markers and header fields in place, nothing else.
+5. Stop and return to plan-update when evidence invalidates a confirmed decision.
+6. Close the full plan and apply its recorded retention action.
 
-## Scope
+## Execution scope
 
-Execution intent is defined in `SKILL.md`. Determine the scope in this order:
-- an explicitly named REQ-ID;
-- an explicitly named phase or set of phases;
-- the full plan's remaining active REQ-IDs when no narrower scope is stated.
-
-Do not convert an execution request into an analysis-only response.
-
----
-
-## Step 0 — Lifecycle and structure validation
-
-Recovery exception: for a closed plan with PENDING, already-authorized
-finalization, read its closure/retention section and resume Step 4 only. Do not
-rerun validation or implementation, or reopen requirements.
-
-Require the execution gate of `SKILL.md` (`ANALYSIS: COMPLETE`, `RETRIAGE: NO`)
-and the standard six-field execution header in the authoritative file.
-
-- **Single-file plan:** one file with lifecycle fields and header at the top,
-  REQ-IDs with status markers, and a clear phase structure.
-- **3-core-file plan:** `spec.md` (lifecycle fields and header), `plan.md`, and
-  `tasks.md` (REQ-ID checklist), with no conflicting lifecycle values in
-  `plan.md` or `tasks.md`. Optional support files such as
-  `review-audit-template.md` may exist alongside.
-
-On failure, stop and report exactly what is missing or inconsistent:
-- lifecycle fields missing, inconsistent, or misplaced, or other structural
-  problems → `plan-triage`;
-- header missing or using custom fields → `plan-update` or `plan-triage`;
-- `ANALYSIS: IN_PROGRESS` or a semantic problem → planning/`plan-update`;
-- `RETRIAGE: REQUIRED` → `plan-triage`.
-
-The lifecycle fields authorize execution only, not a completion claim; open
-REQ-IDs stay tracked until implementation, verification, review, and required
-evidence are complete.
-
-### Status reconciliation
-
-When execution starts or resumes in a new session, check the markers of the
-REQ-IDs in scope against the repository before implementing. A `[ ]` outcome
-already present is verified, not reimplemented; an `[x]` outcome absent from
-code is reported and reopened. Correct markers only with evidence and report
-each discrepancy.
-
-### Planning decisions and runtime checks
-
-Require the decisions defined by plan-draft and validated by triage (scenarios,
-contracts, data and rollout, agent and verification strategy, documentation,
-closure). Route missing decisions to plan-update/triage; do not invent them.
-
-Before delegation, recheck available slots, supported models/effort,
-authorization, and conflicts. Apply the minimum of user limit, runtime
-capacity, and safe ready work, counting reviewers and black-box agents. Use the
-recorded fallback if capacity is lower or models are unavailable. Delegated
-work follows `coordination.md`: briefs, hand-back checks, mid-flight changes,
-black-box tests, and review.
+Take the scope in this order: an explicitly named REQ-ID; an explicitly named
+phase or set of phases; otherwise the remaining active REQ-IDs of the full plan.
+Never turn an execution request into an analysis-only answer: a successful
+preflight is not a result, so start the first open item immediately.
 
 ---
 
-## Step 1 — Execution
+## Step 0 — Validation
 
-### Mandatory execution loop
+Closed plan with PENDING, already-authorized finalization: read its closure
+section and resume Step 4 directly, without validating or executing open work.
 
-After lifecycle and structure validation succeed:
+Otherwise require `ANALYSIS: COMPLETE` and `RETRIAGE: NO` in the authoritative
+location (top of the single file, or `spec.md`), the six-field execution header,
+REQ-IDs with status markers, a clear phase structure, and the planning sections
+defined by plan-draft (Flows, Contracts and Hub files only when the plan has
+flows). In a three-core-file plan, `tasks.md` holds the checklist and `plan.md`
+and `tasks.md` define no lifecycle values.
 
-1. Read the authoritative plan once for the current session (for a 3-core-file
-   plan, `spec.md`, `plan.md`, and `tasks.md` together).
-2. Resolve the requested scope into an in-memory ordered cursor of active
-   incomplete REQ-IDs, grouped into the plan's validated parallel batches
-   within phase boundaries, dependencies, and integration order.
-3. Set `PLAN_STATUS: IN_PROGRESS`, `CURRENT_REQ` to the first open item, and
-   `COMPLETION_ALLOWED: NO`.
-4. For each cursor item or batch: fix its contract first, then launch
-   implementation and black-box test writing in parallel when delegated.
-   Workers return hand-backs and do not edit the plan or commit. The
-   coordinator integrates, audits each contract field in emitting and
-   consuming code, runs the scenarios, and only then marks REQ-IDs complete.
-   `CURRENT_REQ` stays a single coordinator-owned cursor item.
-5. At the REQ-ID checkpoint, update its marker (Step 2), `CURRENT_REQ`, and
-   `NEXT_ACTION`, then advance.
-6. At each phase boundary, re-read the authoritative plan before the next phase.
-7. Audit all REQ-IDs and exit criteria in scope once, at the end of the session.
+| Problem | Action |
+|---|---|
+| `ANALYSIS: IN_PROGRESS` | Stop; resolve the open decisions (SKILL.md, routing rule 4). |
+| `RETRIAGE: REQUIRED`, missing core file, lifecycle fields missing or duplicated | Stop; run plan-triage, then continue if it leaves the plan executable. |
+| Header field missing, renamed or with a non-standard value; missing link between core files | Repair inline (non-semantic, covered by the execution request) and continue. Use the values the plan's state implies; if a value needs a decision, stop and use plan-update. |
+| A required planning decision is missing (agent strategy, verification, ledger, closure) | Stop; route to plan-update. Never invent it during execution. |
+| Requirement contradicted by current evidence | Stop; route to plan-update. |
 
-Re-read the plan only when execution resumes in a new session, the scope
-changes, a plan update is applied, a blocker changes the path, a phase boundary
-is reached, or context is compacted.
+Before delegating, recheck available slots, supported models and effort,
+authorization and file conflicts. Effective concurrency is the minimum of the
+user limit, runtime capacity and ready safe work; reviewers and black-box
+agents count. Use the
+recorded fallback when capacity is lower or a model is unavailable.
 
-Do not execute the same REQ-ID twice in a session unless verification failed
-and a concrete fix was applied, or the user asks for a rerun. If the cursor
-does not advance after one implementation/verification cycle, stop and report
-the blocking condition.
+---
 
-A successful preflight is not an execution result. If prerequisites pass, begin
-the first open REQ-ID immediately.
+## Step 1 — Execution loop
 
-If one REQ-ID is blocked, record the blocker and continue with independent
-REQ-IDs when safe. If no safe work remains, set `PLAN_STATUS: BLOCKED` and
-preserve the exact resume action.
+1. Read the authoritative plan once for the session (for a three-core-file plan,
+   `spec.md`, `plan.md` and `tasks.md` together) and the project rules it lists.
+   When resuming, check the scope's markers against the repository: a `[ ]`
+   already implemented is verified, not reimplemented; an `[x]` missing from the
+   code is reopened with evidence and reported.
+2. Build an in-memory cursor over the scope: the incomplete REQ-IDs in plan
+   order or, with flows, the incomplete flows ordered by wave. A flow is ready
+   when every contract it consumes is READY; ready flows of one wave may run in
+   parallel up to the effective concurrency; a waiting flow delays no other flow.
+3. Update the header (see Header transitions).
+4. For each ready flow, one worker (or the coordinator inline) applies every
+   change of the flow file by file in one pass. The coordinator applies the
+   flow's hub entries, checks the hand-back, runs the flow's verification and
+   marks each REQ-ID individually after its own verification passes.
+5. Update `CURRENT_REQ` and `NEXT_ACTION`, advance the cursor, and continue
+   without rereading the whole plan.
+6. At each phase boundary run Step 3, then re-read the plan before the next phase.
+7. At the end of the session audit every REQ-ID and exit criterion of the scope once.
 
-When an operation can fail partially, follow the plan's recovery action. If
-the plan has none and the operation is risky, stop before proceeding
+Re-read the plan only when a new session starts, the scope changes, an update is
+applied, a blocker changes the path, a phase boundary is reached, or context is
+compacted. Do not execute a REQ-ID twice in a session unless its verification
+failed and a concrete fix was applied, or the user asks.
+
+If one item is blocked, mark it `[!]` with blocker, evidence, required
+resolution and resume action, and continue with independent items. When no safe
+work remains, set `PLAN_STATUS: BLOCKED` and `EXECUTION_READINESS: BLOCKED`.
+
+When an operation can fail partially (migration, bulk change), follow the plan's
+recovery action; if none exists and the operation is risky, stop before acting
 destructively and report the gap.
+
+### Scope and implementation rules
+
+- Execute one phase at a time unless the user requests several phases or the
+  full plan. Never implement future-phase requirements silently.
+- A REQ-ID may touch any number of files; implement them together as one unit.
+- Implement the requirement as written. Preserve pre-existing behavior unless
+  the plan changes it.
+- Necessary dependencies (required for the outcome to be correct: a validation
+  function, a config key, a type) are part of the REQ-ID: implement them inline,
+  without new REQ-IDs or rows. Unrelated improvements are not implemented; flag
+  them to the user if useful.
+- If a requirement is materially ambiguous and the plan and repository cannot
+  resolve it, ask one focused question instead of guessing.
 
 ### Trust boundary
 
 `ANALYSIS: COMPLETE` freezes confirmed decisions, not files. Read current code,
-tests, configuration, diffs, and data whenever required to implement or verify
-a REQ-ID. Do not reopen a confirmed decision merely to reconsider it. If
-evidence contradicts a confirmed decision, a contract, or a known limit, or
-reveals a limit not yet disclosed to the user, stop and go to `plan-update`.
-
-### Implementation rules
-
-- Execute one phase at a time unless the user requests more; follow plan order
-  except for validated batches or documented dependencies.
-- Implement each REQ-ID fully, including all necessary files, as one unit.
-- If a requirement is materially ambiguous and the plan or repository cannot
-  resolve it, ask one focused question rather than guessing.
-- Do not skip, silently defer, or narrow an active REQ-ID, and do not implement
-  future-phase requirements.
-- Preserve pre-existing observable behaviour unless the plan changes it.
-
-| | Necessary dependency | Unrelated improvement |
-|---|---|---|
-| **Required for correctness?** | Yes — the REQ-ID outcome is wrong or incomplete without it | No — the REQ-ID works correctly without it |
-| **Action** | Implement inline; no new task or narrative row | Do not implement; flag to user if genuinely useful |
-| **Creates new REQ-ID?** | Never | Only if user explicitly adds it to the plan |
-
-Examples of necessary dependencies: a validation function needed by the
-feature; a config key required to enable it; a type consumed by changed code.
+tests, configuration and diffs whenever needed. Do not reopen a confirmed
+decision merely to reconsider it. If evidence contradicts a confirmed decision,
+a contract or a known limit, or reveals a limit not yet disclosed to the user,
+stop and use plan-update.
 
 ---
 
-## Step 2 — Update status in place
+## Coordination
 
-Change an existing row from `[ ]` to `[x]` only when:
-- the outcome is implemented;
-- its scenarios pass, including the adversarial ones planned;
-- every contract field it declares is emitted and consumed;
-- affected existing data is handled and verified with the rule's selector.
+These rules apply whenever work is delegated. The coordinator owns decisions,
+plan writes, hub files, ledger documents, integration and Git; workers own only
+their flow's files. When the user asks for an orchestrating coordinator, it
+delegates implementation, research and test runs, and may name one integrator
+worker as the only writer of hub files and ledger documents for the batch; it
+keeps decisions, plan writes, hand-back checks and Git.
 
-A red test is acceptable only with a recorded reason showing it does not affect
-the required outcome, kept in an existing evidence field or the verification
-artifact.
+**Launching a flow.** Run a preflight: owned files and consumed contracts must
+match the brief. For a first launch, compare with the state the brief assumed;
+for a flow reopened by an update, compare with the current files and the updated
+brief. On mismatch the flow is STALE: refresh its brief through plan-update
+before launching.
 
-```markdown
-- [x] REQ-N.M.n [original requirement text]
-```
+**Worker prompt.** It is the worker's only context, written from the plan, never
+from conversation memory. It is sent as the worker's task, not saved as a plan
+file. For a flow reopened by an update, the brief states what changes compared
+with the existing implementation:
+1. the flow brief with its REQ-IDs, test table rows, and consumed contracts
+   inlined verbatim;
+2. files it owns (the only ones it may modify) and files or areas it must not
+   touch;
+3. what to read (exact files, sections, entry points) and what not to read;
+4. the confirmed decisions and known limits that constrain it, not to be reopened;
+5. the fixtures it needs; it never guesses identifiers, and stops to ask when
+   one is missing;
+6. the checks to run, the environment it may use, and the project test rules;
+7. the hand-back format below.
 
-Do not append tasks, subtasks, recaps, or evidence bullets beneath rows or
-narrate work after the list. Update an evidence field only when the plan
-defines one, with a concise pointer. Otherwise keep evidence in verification
-artifacts and summarize it in the response.
+**Hand-back.** Each worker returns: files changed and the REQ-IDs they serve;
+contract fields emitted or consumed, with their location; deviations,
+assumptions and anything left undone; commands run with their actual result
+(pass, fail, or not run and why); open questions and suspected defects outside
+its scope; project documents impacted (path and one line). Before integrating,
+the coordinator checks the hand-back against the brief and the contracts: a
+missing field, an unlisted assumption, or a check not run keeps the affected
+REQ-ID open.
 
-Use these states when the plan supports them:
+**Contracts.** When a producer flow completes, it records the real interface and
+runs the contract check (every field of Interface and Example, error case
+included, is located in the producer's code); the coordinator then sets
+the contract READY and consumers may start. The producer's REQ-ID is complete
+when its contract check passes; each consumer's REQ-ID stays open until every
+field it consumes is located in its code, even when the consumer runs in a
+later phase. For a consumer outside the repository, record the alternative
+evidence used (published contract, compatibility test, or a pending check).
 
-```text
-[ ] NOT_STARTED
-[~] IN_PROGRESS
-[!] BLOCKED
-[x] COMPLETE
-```
+**Changes while workers run.** When a contract, decision or test case changes:
+apply it through plan-update first (the contract becomes CHANGED); send the
+change to every affected worker, or stop and relaunch it with a new brief when
+its scope changes; reject hand-backs built on the previous version until they
+are reconciled. Workers never change a contract or decision themselves: they
+stop their own flow and report the evidence; other flows continue unless they
+consume what changed. A CHANGED contract returns to READY only after the
+producer passes the contract check again.
 
-In-progress, blocked, partial, skipped, planned, or unverified work is not
-complete. A blocked item includes blocker, evidence, required resolution, and
-resume action.
+**Black-box tests.** Written from the frozen test table, in parallel with the
+implementation when delegated, through public interfaces only, by an agent that
+does not read implementation internals and receives the public fixtures in its
+prompt; they run once the flow is integrated. Their aim is to find flaws, not to confirm the happy
+path. The black-box agent never fixes product code. Without delegation, the
+coordinator writes them from the scenarios before reading the implementation
+diff.
 
-A phase is complete only when every active REQ-ID is `[x]` and its outcome is
-verified. The full plan is complete only when every active REQ-ID is `[x]`,
-every exit criterion is checked with evidence, the rollout path has been
-carried out (a step owned by the user or not runnable here, such as a release
-or an E2E in an unavailable environment, keeps the plan `BLOCKED` with the step
-as resume action, unless the plan records an accepted equivalent proof), planned documentation is updated
-and consistent, no blocker or pending review remains, and the header says
-`PLAN_STATUS: COMPLETE` and `COMPLETION_ALLOWED: YES`. The final audit
-demonstrates the overall objective through an observable result.
+**Structured orchestration.** If the client offers a workflow or orchestration
+tool, propose it only for a phase with several dependent stages, show stages and
+contracts first, and run it only after the user opts in.
+
+### Tests and failures
+
+- Write a flow's tests together from its frozen test table. Never change an
+  expected value to make a run pass: a mismatch is a defect of the code or of
+  the contract, and only plan-update changes the table.
+- Default timing, unless project test rules say otherwise: targeted tests once
+  after the flow; black-box checks after the flow is integrated; each required
+  E2E once after its wave is integrated (the coordinator may drop an E2E already
+  covered and records why); the broader suite once at the phase boundary.
+- Classify every failure: product defect (fix it), test defect (fix or remove
+  the test), environment problem (record it, retry once when worthwhile).
+- Fix all failures of a run in one grouped pass, then rerun only the failed
+  cases. At most two fix rounds per flow: what is still failing is marked `[!]`
+  with evidence and reported; a further round needs the user's decision.
 
 ---
 
-## Step 3 — Review
+## Step 2 — Update state in place
 
-After all active REQ-IDs in a phase are implemented:
+Allowed plan edits during execution: REQ-ID markers, exit-criterion and
+final-delivery checkboxes, header fields, contract status, a flow's STALE note,
+an evidence field only when the plan defines one, and at Step 4 the Destination,
+Authorization and Artifacts fields of Closure and retention. Preserve requirement text.
+Do not add tasks, subtasks, evidence bullets, recaps or execution summaries;
+leave evidence in verification artifacts and summarize it in the response.
 
-1. Apply the phase's inline verification criteria.
-2. If the phase references `[review-audit-template]`, require
-   `review-audit-template.md` alongside the plan and apply it; phase-specific
-   criteria add to it. Do not apply the template merely because it exists.
-3. Delegated or not, the review follows `coordination.md` ("Review").
+Markers: `[ ]` not started · `[~]` in progress · `[!]` blocked (with blocker,
+evidence, required resolution, resume action) · `[x]` complete. Only `[x]` is
+complete, and only after implementation and its required verification pass.
 
-Fix normal implementation defects within the phase and rerun the relevant
-verification. If review finds evidence that contradicts the plan itself, stop
-and return to `plan-update`.
+### Header transitions
 
-After review and plan-state updates succeed, create one atomic phase-level Git
-commit when the repository uses Git and committing is authorized; do not
-advance to the next phase until it succeeds. If committing is blocked, preserve
-the implementation, report the blocker and resume action, and do not claim
-final delivery.
+| Event | Header |
+|---|---|
+| Session starts | `PLAN_STATUS: IN_PROGRESS`, `EXECUTION_READINESS: READY`, `EXECUTION_SCOPE` = requested scope, `CURRENT_REQ` = first open item, `COMPLETION_ALLOWED: NO` |
+| Item completed | `CURRENT_REQ` and `NEXT_ACTION` = next open item |
+| Phase done, work remains | `PLAN_STATUS: OPEN` when the session ends here, `NEXT_ACTION` = first item of the next phase |
+| No safe work left | `PLAN_STATUS: BLOCKED`, `EXECUTION_READINESS: BLOCKED`, `NEXT_ACTION` = resume action |
+| Conflict with a confirmed decision | affected item `[!]`, `PLAN_STATUS: BLOCKED`, `EXECUTION_READINESS: BLOCKED`, `CURRENT_REQ` unchanged, `NEXT_ACTION` = "resolve D-n with the user"; then plan-update |
+| Blocker resolved | `PLAN_STATUS: IN_PROGRESS`, `EXECUTION_READINESS: READY` |
+| Plan closed (Step 4) | `PLAN_STATUS: COMPLETE`, `COMPLETION_ALLOWED: YES`, `CURRENT_REQ: none`, `NEXT_ACTION` = finalization action; `EXECUTION_READINESS` unchanged |
+| Finalization done | `NEXT_ACTION: none`, Finalization status: DONE |
+
+A phase is complete when every active REQ-ID is `[x]` and its outcome is
+verified. The full plan is complete only when every active REQ-ID of every phase
+is `[x]`, every exit criterion is checked, no blocker or review remains, the
+recorded rollout is carried out, and the overall objective is shown by an
+observable result. A rollout step owned by the user or not runnable here keeps
+the plan BLOCKED with that step as resume action, unless the plan records an
+accepted equivalent proof. A diff review, a matching count or a happy path alone
+is not proof. One phase, test or batch
+passing never completes the plan.
+
+---
+
+## Step 3 — Review, documentation and commit (each phase)
+
+**Review.** A fresh reviewer (a new agent, or a clean context without the
+conversation history) receives the REQ-IDs, test table, contracts, rollout and
+the diff. It checks what is missing, not only the changed lines: fields not
+emitted or not consumed, cases without a test, existing data the new rule
+affects but the change does not handle, rollout steps nobody performs, files
+changed outside the flow's ownership. With flows: one review per flow, plus one
+integration review per phase limited to contracts and hub files when flows share
+them. Without flows: one review per phase. Reviewers count against the
+concurrency limit. If no reviewer can be launched, the coordinator runs the same
+checklist after re-reading the plan, starting from requirements rather than the
+diff, and states in the response (not in the plan) that the review was not
+independent.
+
+If a phase references `[review-audit-template]`, apply `review-audit-template.md`
+as well, plus any phase-specific criteria; never apply it only because the file
+exists. Fix normal defects within the phase and rerun the relevant checks. A
+finding that contradicts the plan itself stops execution and goes to
+plan-update.
+
+**Documentation.** Apply the ledger rows whose checkpoint is this phase, once
+per document with all accumulated changes, and verify their consistency
+criterion. In the last phase, also apply the rows scheduled for closure before
+Step 4. New impacts go through plan-update.
+
+**Commit.** Commit only when the repository uses Git and committing is
+authorized by the user or by repository rules; the plan's commit order alone is
+not authorization. Then create one phase-level commit after review and state
+updates, and do not start the next phase until it succeeds. When committing is
+not authorized, continue and report the uncommitted changes. The plan file goes
+into the phase commits when the repository tracks plans; otherwise it stays out
+of them and is committed only with finalization. For the last phase,
+close and finalize first (Step 4) and include finalization in the same commit.
+A phase reopened by an update gets a new commit, never an amend of a pushed one.
 
 ---
 
 ## Step 4 — Close and finalize the full plan
 
-Run this step only after all active REQ-IDs, required documentation, reviews,
-and pre-closure exit criteria for the full plan are verified. Completing a
-requested subset never archives or deletes a plan with remaining work.
+Run only after every active REQ-ID, required document, review and exit criterion
+of the full plan is verified. Completing a subset never archives or deletes a
+plan with remaining work.
 
-1. Record closure in the authoritative plan: `PLAN_STATUS: COMPLETE`,
-   `COMPLETION_ALLOWED: YES`, `CURRENT_REQ: none`, and `NEXT_ACTION` describing
-   the recorded finalization action. Keep Finalization status: PENDING.
-2. Apply only the recorded, authorized action to the exact listed artifacts.
-   ARCHIVE: move core/support files together into the user-confirmed archive
-   directory in the plan's repository; ask before creating or substituting any
-   directory, including a per-plan subdirectory, unless already authorized; do
-   not overwrite an existing archive; preserve links between plan files, rebase
-   relative links, and update recorded external references. DELETE: require the
-   recorded explicit user choice and preserve a closure/verification record at
-   the declared durable location first. Do not remove unrelated contents.
-3. Verify the originals are absent from the active location and that archive
-   contents, retained evidence, and references are correct. Set Finalization
-   status: DONE and `NEXT_ACTION: none` in the archived authoritative file, or
-   record DONE in the retained closure record for DELETE. This administrative
+1. Record closure (see Header transitions). Keep Finalization status: PENDING.
+2. If the destination is still "to confirm", ask now. Apply only the recorded,
+   authorized action to the listed artifacts. ARCHIVE: move core, flow and
+   support files together into the confirmed directory of the plan's
+   repository; never create or substitute a directory without explicit
+   authorization; never overwrite an existing archive; preserve links between
+   plan files, rebase relative links to repository files, update the recorded
+   external references, and remove the plan directory only if it is left empty
+   and was created for this plan. DELETE: require the recorded explicit choice
+   and save a closure and verification record at the declared durable location
+   before removing anything. Never remove unrelated files.
+3. Verify the originals are gone and the archive, retained evidence and
+   references are correct. Rewrite the Artifacts field with the archived paths. Set Finalization status: DONE and `NEXT_ACTION: none`
+   in the archived authoritative file (for DELETE, in the retained record). This
    update does not reopen the plan.
 4. If finalization fails, keep COMPLETE for the implementation and PENDING for
-   finalization, recording the error and exact recovery action. Resume only the
-   missing steps; never overwrite an archive or repeat deletion blindly.
+   finalization, record the error and the recovery action, and resume only the
+   missing steps later. Never repeat a delete or overwrite an archive blindly.
 
-Include finalization in the last phase commit when authorized, otherwise in a
-separate scoped commit under the same authorization. Do not claim delivery
-while finalization or its required commit is pending. Report the archive or
-closure-record location in the final response.
+Report the archive or closure-record location in the final response. Delivery is
+not complete while finalization or its authorized commit is pending.
 
 ---
 
 ## What not to do
 
-- Do not reinterpret confirmed decisions without contradictory evidence or an explicit user request.
-- Do not mark a phase or the plan complete because one scenario, test, or batch passed.
-- Do not treat a diff review, a matching count, or a passing happy path as proof of the outcome.
-- Do not create new REQ-IDs for necessary dependencies or add rows beneath existing REQ-IDs.
-- Do not create, modify, or delete `review-audit-template.md` during implementation; Step 4 may move/delete it as a listed artifact.
-- Do not redesign the plan structure during execution, and never set `RETRIAGE: NO`.
+- Do not execute when `ANALYSIS` is not `COMPLETE` or `RETRIAGE` is not `NO`;
+  never set `RETRIAGE: NO`.
+- Do not launch a flow whose consumed contract is not READY.
+- Do not change expected test values to make a run pass.
+- Do not mark anything complete without implementation and verification, or
+  report completion while any active item is open, blocked, partial or skipped.
+- Do not create REQ-IDs or rows for necessary dependencies.
+- Do not redesign the plan structure or edit `review-audit-template.md` during
+  execution; route structural changes to triage or update.
+- Do not edit ledger documents outside their checkpoint. Workers never edit the
+  plan or commit; only the integrator edits hub files and ledger documents.

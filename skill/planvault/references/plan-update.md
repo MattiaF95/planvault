@@ -2,106 +2,123 @@
 
 ## Responsibilities
 
-1. Identify the exact REQ-IDs or sections affected by the requested change.
-2. Detect conflicts between the new instruction and existing plan content.
-3. Apply the minimum semantic diff — change only what the request or necessary dependency requires.
-4. Preserve all unaffected REQ-IDs and status markers.
-5. Update the `ANALYSIS` state when the change invalidates or reopens confirmed reasoning.
-6. Set `RETRIAGE` explicitly according to whether the update invalidates current structural validation.
-7. Preserve and update the standard agent execution header so that all six
-   required fields describe the new plan.
+1. Identify the exact REQ-IDs, decisions, flows or sections affected by the change.
+2. Detect conflicts between the new instruction and the existing plan.
+3. Apply the minimum semantic diff; change only what the request or a necessary dependency requires.
+4. Preserve unaffected REQ-IDs, markers and decisions.
+5. Set `ANALYSIS` and `RETRIAGE` according to the impact, and keep the six-field header consistent.
 
-A change to a requirement, decision, limit, scenario, contract, data handling,
-rollout step, agent or verification strategy, documentation impact, or
-retention updates its existing plan section, preserving unaffected decisions.
-Bump the contract version when a contract changes and propagate the change to
-running workers as defined in `coordination.md` before execution continues.
-Report a newly discovered limit or gap to the user before recording it as
-accepted. Dependency/ownership changes that invalidate safe parallel batches
-require retriage; a lower runtime capacity within a recorded fallback does not.
-A new DELETE choice requires explicit user authorization. Keep
-`ANALYSIS: IN_PROGRESS` for unresolved material decisions.
-
-Closed plans follow the authorization gate in `SKILL.md`; applying their
-already-authorized retention action is the only exception.
-
-## Lifecycle fields
-
-Field meanings and locations are defined in `SKILL.md`. `plan-update` may set
-`RETRIAGE: REQUIRED`; only `plan-triage` sets `RETRIAGE: NO`.
+Authorization follows SKILL.md: an open plan changes only on an explicit request
+to update it; a closed plan needs an explicit request to update, reopen or
+resume it. Applying a closed plan's already-authorized finalization is not an
+update.
 
 ## Conflict detection
 
-Before applying a change, check for content that contradicts the new instruction:
+Before applying a change, look for content that contradicts it: the same
+REQ-ID or decision addressed differently elsewhere; a confirmed constraint or an
+out-of-scope declaration that blocks it; disagreement between `spec.md`,
+`plan.md` and `tasks.md`; an assumption contradicted by current evidence.
 
-- The same REQ-ID or confirmed decision is addressed differently elsewhere in the plan.
-- A confirmed constraint blocks the requested change.
-- An out-of-scope declaration excludes the new requirement.
-- `spec.md`, `plan.md`, and `tasks.md` disagree in a 3-core-file plan.
-- The requested update depends on an assumption that conflicts with current authoritative evidence.
-
-If a real conflict is found:
-
-- Stop before applying the conflicting semantic change.
-- Report the specific conflicting items and where they appear.
-- Resolve the conflict from an explicit user instruction or new authoritative evidence.
-- Do not silently choose one side.
+On a real conflict: stop before the conflicting change, report the items and
+where they appear, and resolve it only from an explicit user instruction or new
+authoritative evidence. Never choose a side silently.
 
 ## Update rules
 
-- **Minimum diff**: modify only affected requirements, decisions, constraints, dependencies, or structure.
-- **No cosmetic rewrite**: do not rewrite unrelated narrative sections merely to improve wording.
-- **REQ-ID continuity**: never renumber existing REQ-IDs (except when plan-triage consolidates during retriage).
-- **Removed requirements**: preserve the historical ID and mark the requirement as removed instead of deleting it silently.
-- **New requirements**: assign the next available ID within the relevant phase/section namespace.
-- **Completed requirement changes**: if a completed `[x]` requirement changes materially, reset it to `[ ]` and mark it as reopened while preserving its identity.
-- **Evidence preservation**: when reopening a completed requirement, retain prior evidence only in an existing evidence field if useful; do not append historical prose beneath the checklist row or present old evidence as proof of the new state.
-- **Execution header**: after any update, keep the standard six-field header.
-  Keep `PLAN_STATUS: OPEN` or
-  `BLOCKED` while active work remains; reset `COMPLETION_ALLOWED: NO` whenever
-  a completed requirement is reopened or a new active requirement is added.
-- **Phase commits**: when phases or their scope change, update the phase-level
-  commit order so each phase still has one commit outcome after verification.
-- **ANALYSIS state**: set `ANALYSIS: IN_PROGRESS` when the change reopens a material architectural decision, introduces contradictory evidence, or invalidates a confirmed assumption. Pure execution-detail updates do not automatically reopen analysis.
+- **Minimum diff**: change only affected requirements, decisions, constraints,
+  dependencies or structure; no cosmetic rewrites.
+- **REQ-ID continuity**: never renumber (only triage consolidation may).
+- **Removed requirement**: keep its ID and mark it `(removed)`.
+- **New requirement**: next free ID in its phase and section.
+- **Changed completed requirement**: reset `[x]` to `[ ]`, append `(reopened)`
+  to the row, and rewrite its text to the new outcome; the ID is its identity.
+  Old evidence is never presented as proof of the new state.
+- **Changed decision**: update the D-n text and add "(changed: previous decision
+  in one line)" so the history stays in the plan.
+- **Test table**: only an update may change frozen rows; a reopened flow restarts
+  from the updated table.
+- **Header**: keep the six fields; `PLAN_STATUS: OPEN` or `BLOCKED` while work
+  remains; `COMPLETION_ALLOWED: NO` whenever a requirement is reopened or added;
+  `EXECUTION_READINESS: NOT_READY` while `ANALYSIS: IN_PROGRESS` or
+  `RETRIAGE: REQUIRED`, otherwise `READY`. Once the conflict that blocked
+  execution is resolved, set `PLAN_STATUS: OPEN` and clear the `[!]` marker.
+- **New limit**: report a newly discovered limit to the user before recording
+  it as accepted under Known limits.
+- **Phases and commits**: when phases change, update the commit order so each
+  phase still has one commit outcome.
+- **Planning decisions**: changes to agent strategy, models, verification,
+  flows, contracts, documentation or retention update their existing sections.
+  A new DELETE choice needs explicit user authorization.
+
+## ANALYSIS state
+
+- An update the user ordered and fully specified keeps `ANALYSIS: COMPLETE`,
+  even when it changes a confirmed decision.
+- Set `ANALYSIS: IN_PROGRESS` when material details remain unresolved, evidence
+  contradicts a confirmed assumption, or a decision is reopened without a
+  replacement. Set it back to `COMPLETE` as soon as they are resolved.
+- Pure execution-detail updates never reopen analysis.
+
+## Reopening a closed plan
+
+With explicit authorization: set `PLAN_STATUS: OPEN`, `COMPLETION_ALLOWED: NO`,
+`CURRENT_REQ` and `NEXT_ACTION` to the new open work, and keep Finalization
+status PENDING: the retention action runs again at the next closure. New
+REQ-IDs go in a new phase when the original phases are complete. If the plan is
+already archived, restore it to its original location only with explicit
+authorization; otherwise update it in place in the archive.
+
+## Contract and flow changes
+
+- **Contract change**: set it CHANGED and update interface, example and the
+  producer's test rows. Consumer flows not yet completed get a STALE note and
+  only their brief and test rows are refreshed (references by ID need no edit);
+  remove the note once they are refreshed.
+  For completed consumer flows, reopen only the REQ-IDs whose outcome depends on
+  the changed part. The contract returns to READY when the producer passes the
+  contract check again.
+- **Decision change**: update the flows that reference it, and check whether
+  data already written by the earlier implementation becomes invalid: record a
+  migration or a known limit. If a flow is
+  running, only that flow stops; the coordinator sends the change or relaunches
+  it (plan-execute, Coordination).
+- **Moving a REQ-ID between flows, changing owned files, hub files or waves**:
+  set `RETRIAGE: REQUIRED`.
+- **Documentation**: a new impact adds the REQ-ID to the document's existing
+  ledger row, or adds one row for a new document; never one row per REQ-ID.
 
 ## Dependencies discovered during execution
 
-When `plan-execute` reports a necessary dependency it handled inline, do not create a new REQ-ID or add a descriptive row beneath the affected REQ-ID. A necessary dependency is one required for the existing outcome to be correct — it does not expand scope. Update an existing evidence field only when the plan requires one.
-
-Create a new REQ-ID only when ALL of the following are true:
-- The dependency introduces a verifiable outcome not previously in the plan.
-- The user explicitly confirms it is in scope.
-- It is genuinely independent and could be verified separately.
-
-If a dependency would require `RETRIAGE: REQUIRED`, set it and let `plan-triage` decide whether consolidation or a structural change is needed before execution continues.
+A necessary dependency handled inline needs no new REQ-ID or row. Create a new
+REQ-ID only when it adds a verifiable outcome not in the plan, is independently
+verifiable, and the user confirms it is in scope.
 
 ## Structural re-triage
 
-After applying a non-conflicting update, determine whether the current structural decision remains valid.
+Set `RETRIAGE: REQUIRED` when the update:
+- grows a phase beyond what can be sub-phased in place;
+- adds or removes a separate feature or domain;
+- changes whether review logic should be shared;
+- changes dependencies or phase boundaries so that the current structure no
+  longer fits;
+- changes flow membership, file ownership, hub files or waves;
+- makes a single file need the split, or a split plan unnecessary;
+- finds lifecycle fields missing, duplicated or in the wrong file.
 
-Set `RETRIAGE: REQUIRED` when any of the following is true:
+Otherwise keep the current `RETRIAGE` value; never force triage for a small
+update, and never set `RETRIAGE: NO`.
 
-- A phase grows beyond supported density after adding new REQ-IDs and cannot be cleanly sub-phased in place.
-- The update adds or removes a materially separate feature/domain.
-- The update changes whether repeated review logic should be shared.
-- The update changes dependencies or phase boundaries enough that the current split is no longer coherent.
-- A single-file plan may now require the 3-core-file structure, or a 3-core-file plan may now be unnecessarily split.
-- The authoritative lifecycle fields are missing, duplicated, or stored in the wrong file and structural normalization is required.
-
-If the plan already has `RETRIAGE: REQUIRED`, preserve it until `plan-triage` clears it.
-
-If none of the structural conditions applies and the current state is already `RETRIAGE: NO`, preserve `RETRIAGE: NO`; do not force triage for a small update.
-
-When `RETRIAGE: REQUIRED` is present, execution must not continue until `plan-triage` has run and set `RETRIAGE: NO`.
-
-Typical outcomes: an implementation-detail update keeps `COMPLETE`/`NO`; an
-architectural change that also alters structure sets `IN_PROGRESS`/`REQUIRED`;
-a structure-only change keeps `ANALYSIS: COMPLETE` and sets `RETRIAGE: REQUIRED`.
+| Update | Before | After |
+|---|---|---|
+| Implementation detail | COMPLETE / NO | COMPLETE / NO |
+| User-specified decision change, same structure | COMPLETE / NO | COMPLETE / NO |
+| Open decision plus structural change | COMPLETE / NO | IN_PROGRESS / REQUIRED |
+| Structure only | COMPLETE / NO | COMPLETE / REQUIRED |
 
 ## What not to do
 
-- Do not silently resolve conflicts.
-- Do not add unrelated requirements.
-- Do not restructure unaffected sections.
-- Do not force a re-triage for small updates that leave the current structure valid.
-- Do not create new REQ-IDs or add descriptive checklist rows for necessary dependencies discovered during execution. Route to plan-triage only if scope genuinely expands.
+- Do not resolve conflicts silently or add unrelated requirements.
+- Do not restructure unaffected sections or renumber REQ-IDs.
+- Do not create REQ-IDs for necessary dependencies.
+- Do not set `RETRIAGE: NO`.
