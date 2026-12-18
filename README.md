@@ -49,6 +49,10 @@ contracts.
 draft → triage → update when needed → execute → verify → close → archive/delete
 ```
 
+<p align="center">
+  <img src="planvault-agentic-flow.png" alt="PlanVault agentic flow: draft, triage, update, execute with an orchestrator and parallel agents gated by contracts, verify, close, archive or delete" />
+</p>
+
 ### Planning decisions
 
 PlanVault does not require a plan for small, self-contained tasks. A new plan
