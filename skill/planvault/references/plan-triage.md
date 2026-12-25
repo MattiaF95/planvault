@@ -113,7 +113,7 @@ do not create it.
 - No regression of pre-existing behavior.
 - Each flow changed only its owned files; shared interfaces match their READY contract.
 
-Fix confirmed findings and repeat the relevant verification before marking the phase complete.
+Fix or note each confirmed finding (plan-execute, "Main path first") and repeat the relevant verification before marking the phase complete.
 ```
 
 ## Validate planning decisions

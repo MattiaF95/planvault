@@ -58,10 +58,12 @@ recorded fallback when capacity is lower or a model is unavailable.
    when every contract it consumes is READY; ready flows of one wave may run in
    parallel up to the effective concurrency; a waiting flow delays no other flow.
 3. Update the header (see Header transitions).
-4. For each ready flow, one worker (or the coordinator inline) applies every
+4. For each ready flow, one worker (or the coordinator inline, only when no worker can be launched) applies every
    change of the flow file by file in one pass. The coordinator applies the
    flow's hub entries, checks the hand-back, runs the flow's verification and
-   marks each REQ-ID individually after its own verification passes.
+   marks each REQ-ID individually after its own verification passes. Builds and
+   tests run only when no worker is editing that checkout, on the integrated
+   code: with parallel flows in one checkout, integrate the wave first.
 5. Update `CURRENT_REQ` and `NEXT_ACTION`, advance the cursor, and continue
    without rereading the whole plan.
 6. At each phase boundary run Step 3, then re-read the plan before the next phase.
@@ -90,7 +92,7 @@ destructively and report the gap.
 - Every other finding is **noted**: one line in the plan's "Noted findings"
   section (case, effect, where), then continue. It creates no REQ-ID, does not
   keep a REQ-ID or phase open, and starts no fix round. If unsure whether a case
-  is rare, note it, unless data or security are involved.
+  is rare, note it, unless data, security or a regression is involved.
 - A failing test case that covers only a noted finding keeps its expected value;
   mark it skipped with a reference to the note.
 - Put these rules in every worker prompt. Show the noted findings to the user at
@@ -322,7 +324,8 @@ not complete while finalization or its authorized commit is pending.
 - Do not launch a flow whose consumed contract is not READY.
 - Do not change expected test values to make a run pass.
 - Do not mark anything complete without implementation and verification, or
-  report completion while any active item is open, blocked, partial or skipped.
+  report completion while any active item is open, blocked, partial or skipped
+  (test cases skipped for a noted finding do not count).
 - Do not create REQ-IDs or rows for necessary dependencies.
 - Do not redesign the plan structure or edit `review-audit-template.md` during
   execution; route structural changes to triage or update.
