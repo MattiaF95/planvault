@@ -97,7 +97,7 @@ Outcome: [observable result of the phase and how it is verified]
 - Test table per flow (frozen when the flow starts):
   | Flow | REQ-ID | Case | Input | Expected output | Expected error |
   |---|---|---|---|---|---|
-  Cover the acceptance case and the relevant adversarial cases for each REQ-ID.
+  Cover the acceptance case and the likely or harmful adversarial cases for each REQ-ID.
   In a single-flow plan the Flow column is `F1` (or is dropped).
 - Black-box and E2E: [per phase, required or not, with reason; environment, data
   and how to start it when required]
@@ -113,6 +113,10 @@ Outcome: [observable result of the phase and how it is verified]
 |---|---|---|---|---|---|
 | [exact path] | CREATE or UPDATE | [accumulated content] | [REQ-IDs] | [phase N or closure] | [consistency criterion] |
 *(or: "No project documentation changes: [reason]")*
+
+## Noted findings
+*(omit while empty; use the plan's language for the title, e.g. "Rilievi annotati")*
+- [case; effect today; where it was found]
 
 ## Closure and retention
 - Final action: [ARCHIVE (default) or DELETE (explicit user choice)]
@@ -213,7 +217,9 @@ Design tests in the plan. For each flow build one table from the REQ-IDs and
 contracts: the acceptance case of each REQ-ID plus the adversarial cases that
 apply (invalid and boundary input, missing or late data, duplicates and
 concurrency, permission or ownership violations, old clients or data versions,
-partial failure with retry). Tests of a flow are written together from it.
+partial failure with retry). Include an adversarial case only when it is likely in
+real use or would lose data, break security or regress existing behavior; list
+remote cases under "Noted findings" instead of planning them. Tests of a flow are written together from it.
 
 Black-box checks use only the public interface (API, CLI, UI, documented data)
 and are written from the contract and the outcome, not from the implementation.

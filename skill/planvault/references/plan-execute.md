@@ -80,6 +80,22 @@ When an operation can fail partially (migration, bulk change), follow the plan's
 recovery action; if none exists and the operation is risky, stop before acting
 destructively and report the gap.
 
+### Main path first
+
+- Implement the main path of every REQ-ID in scope, with its acceptance case,
+  before hardening any of them. Progress is measured on REQ-IDs, not on findings.
+- A finding (defect, review remark, black-box result, idea) is **fixed now** only
+  if it breaks a REQ-ID's outcome in normal use, loses or corrupts data, opens a
+  security or ownership hole, or regresses existing behavior.
+- Every other finding is **noted**: one line in the plan's "Noted findings"
+  section (case, effect, where), then continue. It creates no REQ-ID, does not
+  keep a REQ-ID or phase open, and starts no fix round. If unsure whether a case
+  is rare, note it, unless data or security are involved.
+- A failing test case that covers only a noted finding keeps its expected value;
+  mark it skipped with a reference to the note.
+- Put these rules in every worker prompt. Show the noted findings to the user at
+  the end of the session: only the user turns one into planned work.
+
 ### Scope and implementation rules
 
 - Execute one phase at a time unless the user requests several phases or the
@@ -165,7 +181,7 @@ producer passes the contract check again.
 implementation when delegated, through public interfaces only, by an agent that
 does not read implementation internals and receives the public fixtures in its
 prompt; they run once the flow is integrated. Their aim is to find flaws, not to confirm the happy
-path. The black-box agent never fixes product code. Without delegation, the
+path; what they find is fixed or noted under "Main path first". The black-box agent never fixes product code. Without delegation, the
 coordinator writes them from the scenarios before reading the implementation
 diff.
 
@@ -182,11 +198,12 @@ contracts first, and run it only after the user opts in.
   after the flow; black-box checks after the flow is integrated; each required
   E2E once after its wave is integrated (the coordinator may drop an E2E already
   covered and records why); the broader suite once at the phase boundary.
-- Classify every failure: product defect (fix it), test defect (fix or remove
+- Classify every failure: product defect (fix or note it, see "Main path first"), test defect (fix or remove
   the test), environment problem (record it, retry once when worthwhile).
 - Fix all failures of a run in one grouped pass, then rerun only the failed
   cases. At most two fix rounds per flow: what is still failing is marked `[!]`
   with evidence and reported; a further round needs the user's decision.
+  Meanwhile continue with the other flows.
 
 ---
 
@@ -194,7 +211,8 @@ contracts first, and run it only after the user opts in.
 
 Allowed plan edits during execution: REQ-ID markers, exit-criterion and
 final-delivery checkboxes, header fields, contract status, a flow's STALE note,
-an evidence field only when the plan defines one, and at Step 4 the Destination,
+an evidence field only when the plan defines one, one-line entries in "Noted
+findings" (create the section before Closure and retention if missing), and at Step 4 the Destination,
 Authorization and Artifacts fields of Closure and retention. Preserve requirement text.
 Do not add tasks, subtasks, evidence bullets, recaps or execution summaries;
 leave evidence in verification artifacts and summarize it in the response.
@@ -245,7 +263,8 @@ independent.
 
 If a phase references `[review-audit-template]`, apply `review-audit-template.md`
 as well, plus any phase-specific criteria; never apply it only because the file
-exists. Fix normal defects within the phase and rerun the relevant checks. A
+exists. Fix or note each finding under "Main path first", then rerun the checks of
+what was fixed: one review and one fix pass per flow, not a loop. A
 finding that contradicts the plan itself stops execution and goes to
 plan-update.
 

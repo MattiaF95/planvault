@@ -123,7 +123,7 @@ minimal plan):
 - agent strategy: user limit or explicit sequential fallback, safe count per
   wave, roles with model and effort proposals or "no subagents" with reason;
 - verification strategy: selected and excluded checks with reasons, a test table
-  per flow covering acceptance and adversarial cases, black-box/E2E decision per
+  per flow covering acceptance and likely or harmful adversarial cases, black-box/E2E decision per
   phase, rollout, review, evidence limits, and a proof of the overall objective;
 - flows, hub files, waves and contracts validated as in Step 1, or a single flow;
 - a documentation ledger with exact paths, one row and one checkpoint per
