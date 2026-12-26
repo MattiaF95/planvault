@@ -1,6 +1,6 @@
 ---
 name: planvault
-description: Lifecycle of technical implementation plans for long agentic coding sessions, from drafting and triage to updates, execution and closure. During execution it guides the coordinator through flows, contracts and waves, worker briefs and hand-backs, black-box tests, reviews, commits and archiving. Use when the user asks to write, update, triage, resume, execute, close or archive a plan (for example "scrivi un piano", "aggiorna il piano", "esegui il piano", "riprendi il piano"), or works on a plan with REQ-IDs. Not for small, self-contained tasks that have no plan.
+description: Write, triage, update, execute and close implementation plans with REQ-IDs. Use for "scrivi un piano", "aggiorna il piano", "esegui il piano", "riprendi il piano". Not for small tasks.
 ---
 
 # planvault

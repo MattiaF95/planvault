@@ -69,11 +69,10 @@ From its first draft, each plan defines:
   example. A flow starts only when every contract it consumes is READY; flows of
   the same wave run in parallel and no file has two owners in a wave.
 - **Hub files**: shared registries, routes, config or i18n files edited with
-  small additive entries. One integrator (the coordinator, or a named worker
-  when the coordinator only orchestrates) writes them, serially.
+  small additive entries. One integrator worker writes them, serially.
 - **Decisions already taken** (`D-n`), written once and referenced by ID.
 - **Agent strategy**: the user's concurrency limit, safe parallel work per wave,
-  proposed models and effort, and a sequential fallback.
+  proposed models and effort, and a one-worker fallback.
 - **Verification strategy**: an input/output test table per flow, frozen when
   the flow starts, covering the acceptance case and the relevant adversarial
   cases of each REQ-ID; black-box and E2E decided per phase (E2E only for
@@ -85,7 +84,7 @@ From its first draft, each plan defines:
 - **Closure and retention**: the final ARCHIVE or explicitly chosen DELETE
   action, artifact paths, retained evidence, and recovery.
 
-A minimal plan (one flow, no subagents, a few REQ-IDs) keeps the same sections
+A minimal plan (one flow, one worker, a few REQ-IDs) keeps the same sections
 in short form. Project rules (CLAUDE.md, AGENTS.md, project skills such as test
 runbooks) take precedence over PlanVault's generic rules on tests, agents and
 commits, and the plan records which ones apply.
@@ -106,7 +105,7 @@ plan is written:
 
 - **Worker prompt**: written from the plan, never from conversation memory:
   flow brief and test rows, consumed contracts inlined, owned and forbidden
-  files, what to read and not read, constraining decisions and known limits,
+  files, area rules and code to read, constraining decisions and known limits,
   fixtures (never guessed), checks and environment, hand-back format.
 - **Hand-back check**: files changed, contract fields with their location,
   deviations and assumptions, commands with their actual result. A missing
@@ -118,15 +117,15 @@ plan is written:
   only, by an agent that does not read the implementation and never fixes
   product code.
 - **Failures**: classified as product, test or environment; all fixed in one
-  grouped pass, only failed cases rerun, at most two fix rounds before the item
+  grouped pass, only failed cases rerun, at most two attempts per defect before the item
   is marked blocked.
 - **Review**: a fresh reviewer checks what is missing (unconsumed fields,
   untested cases, unhandled existing data, rollout steps nobody performs), not
   only the diff. Without subagents the coordinator runs the same checklist and
   records that the review was not independent.
 
-The coordinator owns decisions, plan writes, hub files, ledger documents,
-integration and Git; on request it only orchestrates and delegates the rest.
+The coordinator owns decisions, plan writes, hand-back checks and Git; it
+delegates code, tests, research and integration to workers.
 
 ### Draft
 

@@ -41,7 +41,7 @@ Verify, and repair or route to plan-update:
   components: REQ-IDs sharing a file in different flows are merged into one flow
   unless the file is a declared hub file.
 - Within a wave no file (production, test, generated) has two owners. Hub files
-  are applied only by the coordinator, serially.
+  are applied only by the integrator worker, serially.
 - Each flow is within size limits (order of magnitude 8-10 files, one concern,
   no independently verifiable sub-flows) or records a justified exception.
   Oversized flows are split at a contract boundary into sequential waves.
@@ -120,8 +120,8 @@ Fix or note each confirmed finding (plan-execute, "Main path first") and repeat 
 
 The plan must contain, in the form of the plan-draft template (short form for a
 minimal plan):
-- agent strategy: user limit or explicit sequential fallback, safe count per
-  wave, roles with model and effort proposals or "no subagents" with reason;
+- agent strategy: user limit or one-worker fallback, safe count per
+  wave, roles with model and effort proposals;
 - verification strategy: selected and excluded checks with reasons, a test table
   per flow covering acceptance and likely or harmful adversarial cases, black-box/E2E decision per
   phase, rollout, review, evidence limits, and a proof of the overall objective;

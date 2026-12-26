@@ -4,7 +4,7 @@
 
 1. Validate lifecycle state and plan structure before execution.
 2. Execute the requested scope from its REQ-IDs, flow by flow and wave by wave when the plan defines flows.
-3. Coordinate workers when work is delegated: briefs, hand-back checks, contract changes, reviews.
+3. Coordinate workers: briefs, hand-back checks, contract changes, reviews.
 4. Update completion markers and header fields in place, nothing else.
 5. Stop and return to plan-update when evidence invalidates a confirmed decision.
 6. Close the full plan and apply its recorded retention action.
@@ -13,8 +13,7 @@
 
 Take the scope in this order: an explicitly named REQ-ID; an explicitly named
 phase or set of phases; otherwise the remaining active REQ-IDs of the full plan.
-Never turn an execution request into an analysis-only answer: a successful
-preflight is not a result, so start the first open item immediately.
+A successful preflight is not a result: start the first open item.
 
 ---
 
@@ -58,12 +57,13 @@ recorded fallback when capacity is lower or a model is unavailable.
    when every contract it consumes is READY; ready flows of one wave may run in
    parallel up to the effective concurrency; a waiting flow delays no other flow.
 3. Update the header (see Header transitions).
-4. For each ready flow, one worker (or the coordinator inline, only when no worker can be launched) applies every
-   change of the flow file by file in one pass. The coordinator applies the
-   flow's hub entries, checks the hand-back, runs the flow's verification and
-   marks each REQ-ID individually after its own verification passes. Builds and
-   tests run only when no worker is editing that checkout, on the integrated
-   code: with parallel flows in one checkout, integrate the wave first.
+4. For each ready flow, one worker applies every change of the flow file by
+   file in one pass; flows that cannot run in parallel go to one worker at a
+   time. If none can be launched, ask the user before writing any code yourself.
+   The integrator applies the flow's hub entries. Builds and tests run only on
+   integrated code with no worker editing the checkout; checks a worker could not
+   run go to a test worker after integration. The coordinator checks the
+   hand-back and marks each REQ-ID once its verification passes.
 5. Update `CURRENT_REQ` and `NEXT_ACTION`, advance the cursor, and continue
    without rereading the whole plan.
 6. At each phase boundary run Step 3, then re-read the plan before the next phase.
@@ -95,8 +95,8 @@ destructively and report the gap.
   is rare, note it, unless data, security or a regression is involved.
 - A failing test case that covers only a noted finding keeps its expected value;
   mark it skipped with a reference to the note.
-- Put these rules in every worker prompt. Show the noted findings to the user at
-  the end of the session: only the user turns one into planned work.
+- Show the noted findings to the user at the end of the session: only the user
+  turns one into planned work.
 
 ### Scope and implementation rules
 
@@ -124,14 +124,12 @@ stop and use plan-update.
 
 ## Coordination
 
-These rules apply whenever work is delegated. The coordinator owns decisions,
-plan writes, hub files, ledger documents, integration and Git; workers own only
-their flow's files. When the user asks for an orchestrating coordinator, it
-delegates implementation, research and test runs, and may name one integrator
-worker as the only writer of hub files and ledger documents for the batch; it
-keeps decisions, plan writes, hand-back checks and Git.
+The coordinator owns decisions, plan writes, hand-back checks and Git, and
+delegates implementation, research and test runs. Workers own only their flow's
+files; one integrator worker writes hub files and shared documents.
 
-**Launching a flow.** Run a preflight: owned files and consumed contracts must
+**Launching a flow.** Record new user decisions through plan-update before
+launching. Run a preflight: owned files and consumed contracts must
 match the brief. For a first launch, compare with the state the brief assumed;
 for a flow reopened by an update, compare with the current files and the updated
 brief. On mismatch the flow is STALE: refresh its brief through plan-update
@@ -143,23 +141,33 @@ file. For a flow reopened by an update, the brief states what changes compared
 with the existing implementation:
 1. the flow brief with its REQ-IDs, test table rows, and consumed contracts
    inlined verbatim;
-2. files it owns (the only ones it may modify) and files or areas it must not
-   touch;
-3. what to read (exact files, sections, entry points) and what not to read;
+2. its exclusive file set, generated files and documents included, and areas it
+   must not touch; a small dependent file outside the set is edited and reported,
+   a file owned by another flow or a new area goes back to the coordinator;
+3. what to read: the area rules of each block it changes, before the first edit,
+   and exact code entry points; nothing else;
 4. the confirmed decisions and known limits that constrain it, not to be reopened;
 5. the fixtures it needs; it never guesses identifiers, and stops to ask when
    one is missing;
 6. the checks to run, the environment it may use, and the project test rules;
-7. the hand-back format below.
+7. depth: fix only what breaks normal use, loses data, opens a security hole or
+   is a regression; report anything else in one line, never reproduce or test it;
+8. tests: write all the code, then run the targeted checks once, only if no one
+   else is editing the checkout and no hub entry is pending (else report "not
+   run"); fix all failures together, never rerun green ones, at most two attempts
+   per defect; edge cases beyond the test table only if users plausibly meet them
+   or they lose data, in the unit test of the owning rule;
+9. the hand-back format below.
 
 **Hand-back.** Each worker returns: files changed and the REQ-IDs they serve;
+rules read; one line per row of its test table (case, covering test, result);
 contract fields emitted or consumed, with their location; deviations,
 assumptions and anything left undone; commands run with their actual result
 (pass, fail, or not run and why); open questions and suspected defects outside
 its scope; project documents impacted (path and one line). Before integrating,
 the coordinator checks the hand-back against the brief and the contracts: a
-missing field, an unlisted assumption, or a check not run keeps the affected
-REQ-ID open.
+missing field or test row, an unlisted assumption, or a check not run keeps the
+affected REQ-ID open.
 
 **Contracts.** When a producer flow completes, it records the real interface and
 runs the contract check (every field of Interface and Example, error case
@@ -176,16 +184,13 @@ change to every affected worker, or stop and relaunch it with a new brief when
 its scope changes; reject hand-backs built on the previous version until they
 are reconciled. Workers never change a contract or decision themselves: they
 stop their own flow and report the evidence; other flows continue unless they
-consume what changed. A CHANGED contract returns to READY only after the
-producer passes the contract check again.
+consume what changed.
 
 **Black-box tests.** Written from the frozen test table, in parallel with the
-implementation when delegated, through public interfaces only, by an agent that
-does not read implementation internals and receives the public fixtures in its
-prompt; they run once the flow is integrated. Their aim is to find flaws, not to confirm the happy
-path; what they find is fixed or noted under "Main path first". The black-box agent never fixes product code. Without delegation, the
-coordinator writes them from the scenarios before reading the implementation
-diff.
+implementation, through public interfaces only, by a worker that does not read
+implementation internals and receives the public fixtures in its prompt; they
+run once the flow is integrated. The table bounds them; what they find is fixed
+or noted under "Main path first". That worker never fixes product code.
 
 **Structured orchestration.** If the client offers a workflow or orchestration
 tool, propose it only for a phase with several dependent stages, show stages and
@@ -203,9 +208,8 @@ contracts first, and run it only after the user opts in.
 - Classify every failure: product defect (fix or note it, see "Main path first"), test defect (fix or remove
   the test), environment problem (record it, retry once when worthwhile).
 - Fix all failures of a run in one grouped pass, then rerun only the failed
-  cases. At most two fix rounds per flow: what is still failing is marked `[!]`
-  with evidence and reported; a further round needs the user's decision.
-  Meanwhile continue with the other flows.
+  cases. At most two attempts per defect: what is still failing is marked `[!]`
+  with evidence and reported; a further attempt needs the user's decision.
 
 ---
 
@@ -257,8 +261,8 @@ emitted or not consumed, cases without a test, existing data the new rule
 affects but the change does not handle, rollout steps nobody performs, files
 changed outside the flow's ownership. With flows: one review per flow, plus one
 integration review per phase limited to contracts and hub files when flows share
-them. Without flows: one review per phase. Reviewers count against the
-concurrency limit. If no reviewer can be launched, the coordinator runs the same
+them. Without flows: one review per phase.
+If no reviewer can be launched, the coordinator runs the same
 checklist after re-reading the plan, starting from requirements rather than the
 diff, and states in the response (not in the plan) that the review was not
 independent.
@@ -270,8 +274,8 @@ what was fixed: one review and one fix pass per flow, not a loop. A
 finding that contradicts the plan itself stops execution and goes to
 plan-update.
 
-**Documentation.** Apply the ledger rows whose checkpoint is this phase, once
-per document with all accumulated changes, and verify their consistency
+**Documentation.** Ledger rows of this phase are applied by the flow's worker,
+or once by the integrator for shared documents; verify their consistency
 criterion. In the last phase, also apply the rows scheduled for closure before
 Step 4. New impacts go through plan-update.
 
@@ -321,13 +325,10 @@ not complete while finalization or its authorized commit is pending.
 
 - Do not execute when `ANALYSIS` is not `COMPLETE` or `RETRIAGE` is not `NO`;
   never set `RETRIAGE: NO`.
-- Do not launch a flow whose consumed contract is not READY.
-- Do not change expected test values to make a run pass.
 - Do not mark anything complete without implementation and verification, or
   report completion while any active item is open, blocked, partial or skipped
   (test cases skipped for a noted finding do not count).
-- Do not create REQ-IDs or rows for necessary dependencies.
 - Do not redesign the plan structure or edit `review-audit-template.md` during
   execution; route structural changes to triage or update.
-- Do not edit ledger documents outside their checkpoint. Workers never edit the
-  plan or commit; only the integrator edits hub files and ledger documents.
+- Do not edit shared ledger documents outside their checkpoint. Workers never
+  edit the plan or commit.

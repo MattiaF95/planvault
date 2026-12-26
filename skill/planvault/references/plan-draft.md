@@ -12,7 +12,7 @@
 ## Plan file format
 
 Sections marked *(omit when ...)* are left out entirely when the condition holds.
-A **minimal plan** (one flow, no subagents, at most about 3 REQ-IDs) keeps the
+A **minimal plan** (one flow, one worker, at most about 3 REQ-IDs) keeps the
 same sections in short form: agent strategy in one line, one test table,
 documentation and closure in a few lines.
 
@@ -44,7 +44,8 @@ prompt and source of truth.
 - Open questions: [material questions still unanswered; ANALYSIS stays
   IN_PROGRESS while any remains; or none]
 - Project rules that apply: [repository instructions and skills on tests,
-  agents, commits; or none]
+  agents, commits, plus the code rules of each area touched (folder
+  instructions, style and architecture files); or none]
 - Out of scope: [explicitly excluded]
 
 ## Phase N — [name]
@@ -61,9 +62,11 @@ Outcome: [observable result of the phase and how it is verified]
 - REQ-IDs: [REQ-1.1.1, REQ-1.2.1]
 - Wave: [1 | 2 | ...]
 - Consumes contracts: [C-n, or none] · Produces contracts: [C-n, or none]
-- Owned files (file -> every change required by this flow's REQ-IDs):
+- Owned files, exclusive, including tests, generated files and documents of the
+  change (file -> every change required by this flow's REQ-IDs):
   - [path]: [change for REQ-x; change for REQ-y]
-- Hub entries (applied by the coordinator): [file: entry, or none]
+- Rules to read: [area rule files or sections for these changes only; or none]
+- Hub entries (applied by the integrator): [file: entry, or none]
 - Directives: [D-n ids that constrain the flow; what not to do; repository
   conventions to follow]
 - Fixtures: [public identifiers, accounts, sample data, endpoints the worker
@@ -75,7 +78,7 @@ Outcome: [observable result of the phase and how it is verified]
 *(omit when no file is shared by several flows)*
 | File | Edited by flows | Applied by | When |
 |---|---|---|---|
-| [path] | [F1, F2] | integrator, serially | after each flow returns, before its verification |
+| [path] | [F1, F2] | integrator worker, serially | after each flow returns, before its verification |
 
 ## Contracts
 *(omit when no interface is shared between flows)*
@@ -85,11 +88,11 @@ Outcome: [observable result of the phase and how it is verified]
 
 ## Agent strategy
 - User limit: [maximum simultaneous subagents excluding the coordinator, and its
-  source; or 0 as sequential fallback]
+  source; or 1, one worker at a time, as fallback]
 - Per wave: [flows, contracts that must be READY, safe concurrent count, shared
   services or test resources, integration order]
-- Roles: [role, proposed model and effort, reason; or "sequential, no subagents"]
-*(minimal plan: one line, e.g. "Sequential, no subagents: one flow.")*
+- Roles: [role, proposed model and effort, reason]
+*(minimal plan: one line, e.g. "One worker: one flow.")*
 
 ## Verification strategy
 - Checks selected: [unit, integration, black-box, E2E, other; each excluded
@@ -158,9 +161,8 @@ Build flows after listing the REQ-ID candidates:
    ID, own verification, own checkbox.
 3. Hub files are files that several flows touch with small additive edits
    (registries, routes, config, manifests, barrels, i18n). They do not merge
-   flows. Each flow lists its hub entries; one integrator (the coordinator, or a
-   named worker when the coordinator only orchestrates) is the only writer of
-   hub files and applies them serially after each flow returns and before that
+   flows. Each flow lists its hub entries; one named integrator worker is the
+   only writer of hub files and applies them serially after each flow returns and before that
    flow's verification.
 4. Split a flow when it holds independently verifiable sub-flows, mixes
    unrelated concerns (a refactor and a new feature), or exceeds what one agent
@@ -179,8 +181,7 @@ Build flows after listing the REQ-ID candidates:
    concurrency, and within a wave no file has two owners.
 7. Default: one agent per flow, covering every layer. Several agents on one flow
    only when its contract already exists, is stable, and wall-clock time matters.
-   When flows can only run in sequence and nothing is delegated, keep the flows
-   for file grouping and ordering, but do not write separate worker prompts.
+   Flows that can only run in sequence go to one worker at a time.
 8. Single source of truth: a decision lives once (D-n), a contract once, the
    test table once. Flows reference IDs and never copy them; the coordinator
    inlines contract text into the worker prompt at launch.
@@ -189,8 +190,8 @@ Build flows after listing the REQ-ID candidates:
 
 Ask for the user's maximum simultaneous subagents when it is not already known
 (repository instructions may state it). Continue independent planning while
-waiting. Without an answer, record 0 as a conservative sequential fallback, not
-as the user's preference.
+waiting. Without an answer, record 1 (one worker at a time) as a fallback, not as the
+user's preference.
 
 For each wave, derive the safe concurrent count from independent flows and
 non-conflicting ownership. Different files alone do not prove independence:
@@ -239,8 +240,9 @@ test rows the emitter and the consumers of each field.
 
 Inspect repository documentation while drafting and list exact paths: UPDATE an
 existing file or CREATE a new one. One row per document, with the REQ-IDs that
-affect it and one checkpoint (end of phase N or closure) at which the
-coordinator applies all accumulated changes once. Documentation is not a
+affect it and one checkpoint (end of phase N or closure). A document touched by
+one flow is in its owned files; one shared by several flows is applied once by
+the integrator at the checkpoint. Documentation is not a
 separate REQ-ID: the REQ-ID states the outcome, the ledger row schedules the
 document. Plan documents (spec, plan, flows) belong to the plan and are never
 listed in the ledger. Never write a generic "update docs later" task.
@@ -326,9 +328,6 @@ makes sense verified alone, they are one REQ-ID written on two lines.
 
 ## What not to do
 
-- Do not create one REQ-ID per file, or a separate REQ-ID for documentation.
 - Do not add requirements not supported by the request, confirmed decisions, or
   necessary dependencies.
 - Do not implement code or run triage logic from draft.
-- Do not copy decisions, contracts or test tables into flow briefs: reference IDs.
-- Do not list plan documents in the ledger or create one ledger row per REQ-ID.
